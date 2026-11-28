@@ -19,11 +19,8 @@ def test_seed_skills_present():
         "Locksmiths",
         "Painters",
         "Landscaping",
-        "Nurseries & Gardening",
-        "Florists",
         "Tree Services",
         "Home Cleaning",
-        "Furniture Stores",
         "Movers",
     }
 

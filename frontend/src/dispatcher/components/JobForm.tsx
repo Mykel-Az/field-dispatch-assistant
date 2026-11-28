@@ -11,6 +11,9 @@ import {
   type Skill,
 } from '../../shared/api/client';
 import { ApiError } from '../../shared/api/http';
+import NewWorkType from './NewWorkType';
+import SkillPicker from './SkillPicker';
+import { withSkill } from './withSkill';
 import {
   CATEGORY_DEFAULT_MINUTES,
   COMPLEXITY_LABEL,
@@ -34,16 +37,22 @@ const ZIP = /^\d{5}(-\d{4})?$/;
 const TRAILING_ZIP = /\b(\d{5}(?:-\d{4})?)\s*$/;
 
 /** The job's title is the first line of the problem, so the dispatcher types it once. */
-function deriveTitle(description: string, category: JobCategory): string {
+function deriveTitle(description: string, typeLabel: string): string {
   const first = description.trim().split(/\n|(?<=[.!?])\s/)[0] ?? '';
-  if (first === '') return `${CATEGORY_LABEL[category]} job`;
+  if (first === '') return `${typeLabel} job`;
   if (first.length <= 70) return first;
   return first.slice(0, 70).replace(/\s+\S*$/, '') + '…';
 }
 
+const typeButton = (on: boolean) =>
+  `min-h-11 rounded-full border-[1.5px] px-4 text-sm font-semibold ${
+    on ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line-strong bg-surface hover:bg-canvas'
+  }`;
+
 const hhmm = (t: string | null | undefined, fallback: string) =>
   t ? t.slice(0, 5) : fallback;
-const CATEGORIES = Object.keys(CATEGORY_LABEL) as JobCategory[];
+// "other" is not a button of its own: kinds of work the organization added are listed after these.
+const CATEGORIES = (Object.keys(CATEGORY_LABEL) as JobCategory[]).filter((c) => c !== 'other');
 const PRIORITIES: { value: JobPriority; label: string }[] = [
   { value: 'low', label: 'Low' },
   { value: 'normal', label: 'Normal' },
@@ -78,6 +87,11 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
   const [category, setCategory] = useState<JobCategory>(
     job?.category ?? 'hvac',
   );
+  // A kind of work the organization added (category "other"): the skill that names it.
+  const [customSkillId, setCustomSkillId] = useState<number | null>(
+    job?.category === 'other' ? (job.acceptable_skills[0]?.id ?? null) : null,
+  );
+  const [addingType, setAddingType] = useState(false);
   const [description, setDescription] = useState(job?.description ?? '');
   const [address, setAddress] = useState(job?.address ?? '');
   const [postalCode, setPostalCode] = useState(job?.postal_code ?? '');
@@ -156,9 +170,32 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
   const categoryDefaults = (complexity === 'minor' ? info?.minor_skill_ids : info?.major_skill_ids) ?? [];
   const skillIds = skillsTouched ? pickedSkills : categoryDefaults;
 
-  function toggleSkill(id: number, on: boolean) {
+  const typeLabel =
+    category === 'other'
+      ? (skills.find((x) => x.id === customSkillId)?.name ?? CATEGORY_LABEL.other)
+      : CATEGORY_LABEL[category];
+  // Kinds of work the organization added (and the one this job already has, if any).
+  const customTypes = skills.filter((x) => x.is_custom || x.id === customSkillId);
+
+  function pickTrade(c: JobCategory) {
+    if (category === 'other') {
+      // leaving a custom kind of work: the skills go back to following the trade
+      const rule = categoryInfo.find((i) => i.value === c);
+      setSkillsTouched(editing);
+      setPickedSkills((complexity === 'minor' ? rule?.minor_skill_ids : rule?.major_skill_ids) ?? []);
+    }
+    setCategory(c);
+    setCustomSkillId(null);
+    setAddingType(false);
+  }
+
+  function pickCustom(skill: Skill) {
+    setCategory('other');
+    setCustomSkillId(skill.id);
+    setComplexity('major'); // helpers only exist for the preset trades
     setSkillsTouched(true);
-    setPickedSkills(on ? [...skillIds, id] : skillIds.filter((x) => x !== id));
+    setPickedSkills([skill.id]);
+    setAddingType(false);
   }
 
   function validate(): Record<string, string> {
@@ -182,7 +219,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     setConflict(false);
     if (Object.keys(problems).length > 0) return;
 
-    const title = editing ? titleText : deriveTitle(description, category);
+    const title = editing ? titleText : deriveTitle(description, typeLabel);
     const phone = customerPhone.trim() === '' ? null : customerPhone.trim();
     const slot = urgent
       ? { slot_start: null, slot_end: null }
@@ -314,19 +351,50 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
               type="button"
               role="radio"
               aria-checked={category === c}
-              onClick={() => setCategory(c)}
-              className={`min-h-11 rounded-full border-[1.5px] px-4 text-sm font-semibold ${
-                category === c
-                  ? 'border-brand bg-brand-soft text-brand-ink'
-                  : 'border-line-strong bg-surface hover:bg-canvas'
-              }`}
+              onClick={() => pickTrade(c)}
+              className={typeButton(category === c)}
             >
               {CATEGORY_LABEL[c]}
             </button>
           ))}
+          {customTypes.map((skill) => (
+            <button
+              key={skill.id}
+              type="button"
+              role="radio"
+              aria-checked={category === 'other' && customSkillId === skill.id}
+              onClick={() => pickCustom(skill)}
+              className={typeButton(category === 'other' && customSkillId === skill.id)}
+            >
+              {skill.name}
+            </button>
+          ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={addingType}
+            disabled={locked}
+            onClick={() => setAddingType((on) => !on)}
+            className={typeButton(addingType)}
+          >
+            Something else…
+          </button>
         </div>
+        {addingType && (
+          <NewWorkType
+            onAdded={(skill) => {
+              setSkills((list) => withSkill(list, skill));
+              pickCustom(skill);
+            }}
+          />
+        )}
         {fieldError('category')}
-        <div role="radiogroup" aria-label="How big is the job" className="flex flex-wrap items-center gap-2">
+        <div
+          role="radiogroup"
+          aria-label="How big is the job"
+          hidden={category === 'other'}
+          className="flex flex-wrap items-center gap-2"
+        >
           <span className="text-sm font-medium text-ink-muted">How big is the job?</span>
           {(['minor', 'major'] as const).map((c) => (
             <button
@@ -588,27 +656,16 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
             />
             {fieldError('estimated_duration_minutes')}
           </label>
-          <fieldset className="grid gap-2" disabled={locked}>
-            <legend className="mb-1 text-sm font-medium text-ink-muted">
-              Technicians with these skills can be given the job
-            </legend>
-            <div className="flex flex-wrap gap-2">
-              {skills.map((s) => (
-                <label
-                  key={s.id}
-                  className="flex min-h-9 items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-sm font-medium text-brand-ink"
-                >
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-brand"
-                    checked={skillIds.includes(s.id)}
-                    onChange={(e) => toggleSkill(s.id, e.target.checked)}
-                  />
-                  {s.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <SkillPicker
+            skills={skills}
+            selectedIds={skillIds}
+            disabled={locked}
+            onChange={(ids) => {
+              setSkillsTouched(true);
+              setPickedSkills(ids);
+            }}
+            onAdded={(skill) => setSkills((list) => withSkill(list, skill))}
+          />
         </div>
       </details>
       {fieldError('skill_ids')}

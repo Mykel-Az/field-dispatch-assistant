@@ -2,6 +2,9 @@
 
 Date: 2026-11-28 · Status: Accepted · Builds on the category rules (CandidateSkillRule)
 
+> Update (ADR-037): Nurseries & Gardening, Florists and Furniture Stores were retired as
+> not technician skills. Twelve trades remain; rows below that mention them are history.
+
 ## Context
 Three skills (HVAC, Electrical, Appliance Repair) were too few for a real field-service
 business, and one skill per job category was too strict: a small electrical fix (change a
@@ -40,9 +43,9 @@ be done by an electrician.
   electrical job, or an electrician would be wasted on a socket.
 - **Skill levels (beginner, expert) per technician.** Rejected: more to maintain and to
   explain; the job-side rule gives the same result with one table.
-- **Forms to create and edit skills.** Not built: skills and rules are global, so editing
-  them would need a rule for who may change data every organization shares. **TIME.**
-  Full fidelity: per-organization skills and a rules editor.
+- **Forms to create and edit skills.** Creating a skill is built (ADR-035, per
+  organization). Editing the preset rules is not: they are shared by every organization.
+  **TIME.** Full fidelity: a rules editor per organization.
 
 ## Trade-offs
 - The helper mapping is my default, not a trade standard; a business may disagree. It is

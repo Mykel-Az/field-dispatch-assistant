@@ -3,6 +3,8 @@ import re
 
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import (
@@ -15,6 +17,7 @@ from .models import (
     Technician,
 )
 from .services import jobs as job_service
+from .services import skills as skill_service
 from .services.accounts import register_organization
 
 User = get_user_model()
@@ -99,9 +102,25 @@ class ChangePasswordSerializer(serializers.Serializer):
         return value
 
 
+@extend_schema_field(
+    OpenApiTypes.INT
+)  # the schema generator cannot see the dynamic queryset
+class VisibleSkillField(serializers.PrimaryKeyRelatedField):
+    """A skill id the caller may use: a preset, or one their own organization added.
+
+    Another organization's skill id is refused as 'does not exist' (ADR-035).
+    """
+
+    def get_queryset(self):
+        request = self.context.get("request")
+        organization = getattr(getattr(request, "user", None), "organization", None)
+        if organization is None:
+            return Skill.objects.filter(organization__isnull=True)
+        return Skill.objects.visible_to(organization)
+
+
 class TechnicianInputSerializer(serializers.Serializer):
-    skill_ids = serializers.PrimaryKeyRelatedField(
-        queryset=Skill.objects.all(),
+    skill_ids = VisibleSkillField(
         many=True,
         source="skills",
         allow_empty=False,
@@ -117,9 +136,24 @@ class TechnicianInputSerializer(serializers.Serializer):
 
 
 class SkillSerializer(serializers.ModelSerializer):
+    is_custom = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = Skill
-        fields = ["id", "name", "description"]
+        fields = ["id", "name", "description", "is_custom"]
+        read_only_fields = fields
+
+
+class SkillCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=skill_service.MAX_LENGTH * 2)
+
+    def validate_name(self, value):
+        cleaned = skill_service.clean_name(value)
+        if not skill_service.MIN_LENGTH <= len(cleaned) <= skill_service.MAX_LENGTH:
+            raise serializers.ValidationError(
+                f"Use {skill_service.MIN_LENGTH} to {skill_service.MAX_LENGTH} characters."
+            )
+        return cleaned
 
 
 class TechnicianDetailSerializer(serializers.ModelSerializer):
@@ -142,8 +176,7 @@ class TechnicianDetailSerializer(serializers.ModelSerializer):
 class TechnicianUpdateSerializer(serializers.ModelSerializer):
     """PATCH /technicians/{id}/. No user, organization or coordinates here."""
 
-    skill_ids = serializers.PrimaryKeyRelatedField(
-        queryset=Skill.objects.all(),
+    skill_ids = VisibleSkillField(
         many=True,
         source="skills",
         required=False,
@@ -416,8 +449,7 @@ class _JobInputMixin:
 class JobCreateSerializer(_JobInputMixin, serializers.ModelSerializer):
     """POST /jobs/. No organization, status, technician, version or lat/lng."""
 
-    skill_ids = serializers.PrimaryKeyRelatedField(
-        queryset=Skill.objects.all(),
+    skill_ids = VisibleSkillField(
         many=True,
         source="acceptable_skills",
         required=False,
@@ -483,8 +515,7 @@ class JobUpdateSerializer(_JobInputMixin, serializers.ModelSerializer):
     """PATCH /jobs/{id}/. `version` is required. Status and technician never change here."""
 
     version = serializers.IntegerField(min_value=1)
-    skill_ids = serializers.PrimaryKeyRelatedField(
-        queryset=Skill.objects.all(),
+    skill_ids = VisibleSkillField(
         many=True,
         source="acceptable_skills",
         required=False,

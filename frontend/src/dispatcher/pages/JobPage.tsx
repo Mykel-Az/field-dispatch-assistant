@@ -198,7 +198,9 @@ export default function JobPage() {
                     {job.customer_name}
                     {job.customer_phone && <div className="text-sm text-ink-muted">{job.customer_phone}</div>}
                   </Fact>
-                  <Fact label="Category">{CATEGORY_LABEL[job.category]} · {COMPLEXITY_LABEL[job.complexity]}</Fact>
+                  <Fact label="Category">{job.category === 'other'
+                    ? (job.acceptable_skills[0]?.name ?? CATEGORY_LABEL.other)
+                    : `${CATEGORY_LABEL[job.category]} · ${COMPLEXITY_LABEL[job.complexity]}`}</Fact>
                   <Fact label="Address">
                     {job.address}
                     <div className="text-sm text-ink-muted">{placeLine(job)}</div>

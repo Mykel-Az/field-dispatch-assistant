@@ -212,12 +212,48 @@ class Technician(TenantScopedModel):
         return f"{self.user.full_name} ({self.user.email})"
 
 
+class SkillQuerySet(models.QuerySet):
+    def visible_to(self, organization):
+        """The preset skills everyone shares, plus this organization's own (ADR-035)."""
+        return self.filter(
+            models.Q(organization__isnull=True) | models.Q(organization=organization)
+        )
+
+
 class Skill(models.Model):
-    name = models.CharField(max_length=100, unique=True)
+    # Null: a preset skill shared by every organization. Set: a skill this organization
+    # added itself; no other organization can see or use it.
+    organization = models.ForeignKey(
+        "Organization",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="skills",
+    )
+    name = models.CharField(max_length=100)
     description = models.TextField(blank=True, null=True)
+
+    objects = SkillQuerySet.as_manager()
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"),
+                condition=models.Q(organization__isnull=True),
+                name="skill_name_unique_among_presets",
+            ),
+            models.UniqueConstraint(
+                Lower("name"),
+                "organization",
+                condition=models.Q(organization__isnull=False),
+                name="skill_name_unique_per_organization",
+            ),
+        ]
+
+    @property
+    def is_custom(self) -> bool:
+        return self.organization_id is not None
 
     def __str__(self) -> str:
         return self.name
@@ -235,12 +271,11 @@ class JobCategory(models.TextChoices):
     LOCKSMITH = "locksmith", "Locksmiths"
     PAINTING = "painting", "Painters"
     LANDSCAPING = "landscaping", "Landscaping"
-    GARDENING = "gardening", "Nurseries & Gardening"
-    FLORIST = "florist", "Florists"
     TREE_SERVICE = "tree_service", "Tree Services"
     CLEANING = "cleaning", "Home Cleaning"
-    FURNITURE = "furniture", "Furniture Stores"
     MOVERS = "movers", "Movers"
+    # A kind of work the organization added itself (ADR-037): its skill is the job's skill.
+    OTHER = "other", "Other work"
 
 
 class JobComplexity(models.TextChoices):

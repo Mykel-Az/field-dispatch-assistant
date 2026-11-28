@@ -32,6 +32,8 @@ def test_every_category_has_exactly_one_specialist_named_like_the_trade(db):
     from api.models import JobCategory
 
     for category in JobCategory:
+        if category == JobCategory.OTHER:
+            continue  # its skill is the one the organization added
         specialists = CandidateSkillRule.objects.filter(
             category=category, minor_only=False
         )

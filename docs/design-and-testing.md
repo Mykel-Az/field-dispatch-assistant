@@ -175,7 +175,7 @@ UI yet. Tests: pure (`test_slots.py`) and API (`test_available_slots.py`: gaps t
 and do not, skills, daily limit, lookahead cap, tenant isolation, read-only); six
 mutations each fail a test.
 
-### Skills: preset trades and minor/major jobs (ADR-034)
+Twelve preset skills (the three originals renamed in place; three business trades retired, ADR-037), twelve job categories with
 Fifteen preset skills (the three originals renamed in place), fifteen job categories with
 one specialist skill each, and a Minor/Major choice on every job. A major job accepts the
 specialist only; a minor one also accepts the category's helper skills (a handyman for a
@@ -309,8 +309,8 @@ CI (`.github/workflows/ci.yml`) runs the same on every push and pull request,
 backend against Postgres 16.
 
 ### Current size (collected, Sprint 3, after metrics)
-Backend 868 tests (including 8 that need Postgres or saved Nominatim responses),
-frontend 219. Per-file counts: `pytest --collect-only -q`.
+Backend 894 tests (including 8 that need Postgres or saved Nominatim responses),
+frontend 244. Per-file counts: `pytest --collect-only -q`.
 
 ### Quality bar (as followed in Sprint 2)
 - Every change ships with tests; a bug fix starts with a test that fails.
@@ -391,6 +391,16 @@ sides use straight-line distances.
 - Map lines are straight, and the map keeps light tiles in dark mode.
 - The time zone rule has a small race window (ADR-024).
 - Real Nominatim responses are saved by a script run by hand; CI never calls it.
+
+## Custom skills (ADR-035)
+A dispatcher can add a skill from the technician form and the new-job form. It belongs to
+one organization; presets stay shared. Look-alike names are merged ignoring case, and
+another organization's skill id is rejected as not found. The planner is unchanged: the
+tests show a custom-skill job staying unassigned with a reason until a technician has
+the skill, then being assigned. On the job form "Something else…" adds a new kind of
+work as such a skill (ADR-037), so it also shows on the technician form. The forms use a searchable picker (ADR-036): chips for
+what is chosen, a floating list, and "Add as a new skill" when nothing matches. Known limit:
+no rename or delete in the interface.
 
 ## Dark mode (ADR-033)
 The dark theme is a second set of the design-token variables in `index.css`; components

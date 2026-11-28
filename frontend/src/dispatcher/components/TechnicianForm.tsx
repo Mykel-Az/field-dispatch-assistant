@@ -3,6 +3,8 @@ import { createUser, fetchSkills, updateTechnician, type Skill } from '../../sha
 import { ApiError } from '../../shared/api/http';
 import type { Technician } from '../../shared/api/models';
 import { ui } from '../../shared/ui';
+import SkillPicker from './SkillPicker';
+import { withSkill } from './withSkill';
 
 const hhmm = (t: string) => t.slice(0, 5);
 
@@ -74,11 +76,7 @@ export default function TechnicianForm({ technician, onDone, onCancel }: Props) 
   const showSummary = errors._ && !Object.keys(errors).some((k) => k !== '_');
 
   return (
-    <form onSubmit={onSubmit} className={`${ui.form} mb-6 rounded-xl border border-line p-4`}>
-      <h2 className="text-lg font-semibold">
-        {editing ? `Edit ${technician.user.full_name}` : 'Add a technician'}
-      </h2>
-
+    <form onSubmit={onSubmit} className={ui.form}>
       {!editing && (
         <>
           <label className={ui.label}>
@@ -129,24 +127,13 @@ export default function TechnicianForm({ technician, onDone, onCancel }: Props) 
         </label>
       )}
 
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium text-ink-muted">Skills</legend>
-        <div className="flex flex-wrap gap-2">
-          {skills.map((s) => (
-            <label key={s.id} className="flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-sm text-brand-ink">
-              <input
-                type="checkbox"
-                checked={skillIds.includes(s.id)}
-                onChange={(e) =>
-                  setSkillIds(e.target.checked ? [...skillIds, s.id] : skillIds.filter((x) => x !== s.id))
-                }
-              />
-              {s.name}
-            </label>
-          ))}
-        </div>
-        {fieldError('skill_ids')}
-      </fieldset>
+      <SkillPicker
+        skills={skills}
+        selectedIds={skillIds}
+        onChange={setSkillIds}
+        onAdded={(skill) => setSkills((list) => withSkill(list, skill))}
+      />
+      {fieldError('skill_ids')}
 
       {showSummary && <p role="alert" className={ui.error}>{errors._}</p>}
       {errors.non_field_errors && <p role="alert" className={ui.error}>{errors.non_field_errors}</p>}

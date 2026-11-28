@@ -24,6 +24,8 @@ export type Health = components['schemas']['Health'];
 
 export const checkHealth = () => get<Health>('/health/');
 export const fetchSkills = () => get<Skill[]>('/skills/');
+/** Add a skill of this organization's own; a name that exists (any case) returns that skill. */
+export const createSkill = (name: string) => post<Skill>('/skills/', { name });
 /** Each category with the skills that may do a major job and a minor one (ADR-034). */
 export const fetchJobCategories = () => get<JobCategoryInfo[]>('/job-categories/');
 

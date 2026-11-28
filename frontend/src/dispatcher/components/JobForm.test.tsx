@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   lookupAddress: vi.fn(),
   fetchSkills: vi.fn(),
   fetchJobCategories: vi.fn(),
+  createSkill: vi.fn(),
   fetchOrganization: vi.fn(),
 }));
 vi.mock('../../shared/api/client', () => api);
@@ -161,10 +162,18 @@ describe('JobForm priority and any-time', () => {
   });
 });
 
-const skillBox = (name: string) => {
-  const l = [...host.querySelectorAll('fieldset label')].find((x) => x.textContent?.trim() === name);
-  expect(l, name).toBeTruthy();
-  return l!.querySelector('input') as HTMLInputElement;
+// The skills picker shows chosen skills as chips; this reads them as "checked".
+const skillBox = (name: string) => ({
+  checked: [...host.querySelectorAll('[aria-label="Chosen skills"] li')].some(
+    (li) => li.firstChild?.textContent?.trim() === name,
+  ),
+});
+const skillInput = () => host.querySelector('[role=combobox]') as HTMLInputElement;
+const pick = async (name: string) => {
+  await press(skillInput());
+  await press(
+    [...host.querySelectorAll('[role=option]')].find((o) => o.textContent === name) as HTMLElement,
+  );
 };
 
 describe('JobForm minor and major jobs', () => {
@@ -203,10 +212,107 @@ describe('JobForm minor and major jobs', () => {
   it('keeps the dispatcher’s own skill choice when the job size changes', async () => {
     await mount();
     await press(radio('Type of work', 'Electricians'));
-    await press(skillBox('Contractors & Handymen'));
+    await pick('Contractors & Handymen');
     await press(radio('How big is the job', 'Minor'));
     expect(skillBox('Contractors & Handymen').checked).toBe(true);
     await press(radio('How big is the job', 'Major'));
     expect(skillBox('Contractors & Handymen').checked).toBe(true); // touched: it stays
+  });
+});
+
+describe('JobForm custom skills', () => {
+  const pool = { id: 9, name: 'Pool cleaning', description: null, is_custom: true };
+
+  it('adds a skill that is not listed, selects it, and sends it with the job', async () => {
+    api.createSkill.mockReset().mockResolvedValue(pool);
+    await fillNewJob();
+    await type(skillInput(), 'Pool cleaning');
+    await press(
+      [...host.querySelectorAll('[role=option]')].find((o) =>
+        o.textContent?.startsWith('Add “Pool cleaning”'),
+      ) as HTMLElement,
+    );
+    expect(skillBox('Pool cleaning').checked).toBe(true);
+    await submit();
+    expect(api.createJob.mock.calls[0][0].skill_ids).toContain(9);
+  });
+});
+
+describe('JobForm a kind of work that is not on the list', () => {
+  const solar = { id: 12, name: 'Solar panel install', description: null, is_custom: true };
+  const typeBox = () => host.querySelector('#new-work-type') as HTMLInputElement;
+  const somethingElse = () => radio('Type of work', 'Something else…');
+
+  it('names it, saves it as a skill, selects it and sends the job as "other" with that skill', async () => {
+    api.createSkill.mockReset().mockResolvedValue(solar);
+    await fillNewJob();
+    await press(somethingElse());
+    await type(typeBox(), 'Solar panel install');
+    await press(
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Add') as HTMLElement,
+    );
+    expect(api.createSkill).toHaveBeenCalledWith('Solar panel install');
+    expect(radio('Type of work', 'Solar panel install').getAttribute('aria-checked')).toBe('true');
+    expect(skillBox('Solar panel install').checked).toBe(true);
+    await submit();
+    const sent = api.createJob.mock.calls[0][0];
+    expect(sent.category).toBe('other');
+    expect(sent.skill_ids).toEqual([12]);
+    expect(sent.complexity).toBe('major');
+    expect(sent.title).toBe('AC is blowing warm air'); // title still comes from the problem
+  });
+
+  it('lists the kinds of work the organization already added, and picking one sets its skill', async () => {
+    api.fetchSkills.mockResolvedValue([...skills, solar]);
+    await fillNewJob();
+    await press(radio('Type of work', 'Solar panel install'));
+    await submit();
+    const sent = api.createJob.mock.calls[0][0];
+    expect([sent.category, sent.skill_ids]).toEqual(['other', [12]]);
+  });
+
+  it('is always sent as a major job, even if "Minor" was picked before', async () => {
+    api.fetchSkills.mockResolvedValue([...skills, solar]);
+    await fillNewJob();
+    await press(radio('How big is the job', 'Minor'));
+    await press(radio('Type of work', 'Solar panel install'));
+    await submit();
+    expect(api.createJob.mock.calls[0][0].complexity).toBe('major');
+  });
+
+  it('hides "how big" for it, and going back to a trade follows that trade again', async () => {
+    api.fetchSkills.mockResolvedValue([...skills, solar]);
+    await mount();
+    await press(radio('Type of work', 'Solar panel install'));
+    expect(host.querySelector('[aria-label="How big is the job"]')?.hasAttribute('hidden')).toBe(true);
+    await press(radio('Type of work', 'Electricians'));
+    expect(host.querySelector('[aria-label="How big is the job"]')?.hasAttribute('hidden')).toBe(false);
+    expect(skillBox('Electricians').checked).toBe(true);
+    expect(skillBox('Solar panel install').checked).toBe(false);
+  });
+
+  it('Enter in the name box adds it and does not submit the job', async () => {
+    api.createSkill.mockReset().mockResolvedValue(solar);
+    await fillNewJob();
+    await press(somethingElse());
+    await type(typeBox(), 'Solar panel install');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    await act(async () => typeBox().dispatchEvent(enter));
+    expect(enter.defaultPrevented).toBe(true);
+    expect(api.createSkill).toHaveBeenCalledTimes(1);
+    expect(api.createJob).not.toHaveBeenCalled();
+  });
+
+  it('shows why a name was refused and keeps what was typed', async () => {
+    const { ApiError } = await import('../../shared/api/http');
+    api.createSkill.mockReset().mockRejectedValue(new ApiError(400, { name: ['Use 2 to 60 characters.'] }));
+    await fillNewJob();
+    await press(somethingElse());
+    await type(typeBox(), 'x');
+    await press(
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Add') as HTMLElement,
+    );
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('Use 2 to 60 characters.');
+    expect(typeBox().value).toBe('x');
   });
 });

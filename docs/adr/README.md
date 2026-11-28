@@ -39,3 +39,6 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [032](032-available-slots-for-a-new-job.md) | Offer times for a new job (read-only available slots) |
 | [033](033-dark-mode-from-design-tokens.md) | Dark mode by redefining the design tokens |
 | [034](034-preset-trades-and-minor-major-jobs.md) | Preset trades as skills, and minor/major jobs |
+| [035](035-custom-skills-per-organization.md) | Custom skills owned by one organization |
+| [036](036-searchable-skill-picker-and-form-dialog.md) | Searchable skill picker; technician form in a window |
+| [037](037-new-kinds-of-work-and-retiring-business-trades.md) | New kinds of work are skills; three business trades retired |

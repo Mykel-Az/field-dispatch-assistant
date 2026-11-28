@@ -64,6 +64,7 @@ from .serializers import (
     ScheduleQuerySerializer,
     ScheduleResultSerializer,
     SetPasswordSerializer,
+    SkillCreateSerializer,
     SkillSerializer,
     StaffCreateSerializer,
     TechnicianDetailSerializer,
@@ -76,6 +77,7 @@ from .serializers import (
 )
 from .services import accounts, locations, scheduling
 from .services import jobs as job_service
+from .services import skills as skill_service
 from .services.accounts import (
     CannotChangeOwnPasswordHereError,
     EmailUnavailableError,
@@ -203,7 +205,9 @@ class UserViewSet(
 
     @extend_schema(request=StaffCreateSerializer, responses={201: UserSerializer})
     def create(self, request):
-        serializer = StaffCreateSerializer(data=request.data)
+        serializer = StaffCreateSerializer(
+            data=request.data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         try:
             user = accounts.create_staff_user(
@@ -216,7 +220,9 @@ class UserViewSet(
     @extend_schema(request=UserUpdateSerializer, responses=UserSerializer)
     def partial_update(self, request, pk=None):
         user = self.get_object()  # 404 for another organization
-        serializer = UserUpdateSerializer(data=request.data)
+        serializer = UserUpdateSerializer(
+            data=request.data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         user.full_name = serializer.validated_data["full_name"]
         user.save(update_fields=["full_name"])
@@ -374,15 +380,32 @@ class TechnicianViewSet(
         return Response(TechnicianDetailSerializer(technician).data)
 
 
-class SkillViewSet(generics.ListAPIView):
-    """
-    API endpoint that allows skills to be viewed or created.
-    """
+class SkillViewSet(generics.ListCreateAPIView):
+    """The preset skills plus this organization's own; POST adds one of its own (ADR-035)."""
 
-    queryset = Skill.objects.all()
     serializer_class = SkillSerializer
     permission_classes = [IsDispatcher]
     pagination_class = None  # Disable pagination for this view
+
+    def get_queryset(self):
+        return Skill.objects.visible_to(self.request.user.organization)
+
+    @extend_schema(
+        request=SkillCreateSerializer,
+        responses={200: SkillSerializer, 201: SkillSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        """Add a skill. A name that already exists (any case) returns that skill with 200."""
+        serializer = SkillCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        skill, created = skill_service.create_skill(
+            organization=request.user.organization,
+            name=serializer.validated_data["name"],
+        )
+        return Response(
+            SkillSerializer(skill).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
 
 class JobCategoriesView(APIView):

@@ -446,10 +446,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint that allows skills to be viewed or created. */
+        /** @description The preset skills plus this organization's own; POST adds one of its own (ADR-035). */
         get: operations["skills_list"];
         put?: never;
-        post?: never;
+        /** @description Add a skill. A name that already exists (any case) returns that skill with 200. */
+        post: operations["skills_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -682,15 +683,13 @@ export interface components {
          *     * `locksmith` - Locksmiths
          *     * `painting` - Painters
          *     * `landscaping` - Landscaping
-         *     * `gardening` - Nurseries & Gardening
-         *     * `florist` - Florists
          *     * `tree_service` - Tree Services
          *     * `cleaning` - Home Cleaning
-         *     * `furniture` - Furniture Stores
          *     * `movers` - Movers
+         *     * `other` - Other work
          * @enum {string}
          */
-        CategoryEnum: "hvac" | "electrical" | "appliance" | "handyman" | "plumbing" | "roofing" | "locksmith" | "painting" | "landscaping" | "gardening" | "florist" | "tree_service" | "cleaning" | "furniture" | "movers";
+        CategoryEnum: "hvac" | "electrical" | "appliance" | "handyman" | "plumbing" | "roofing" | "locksmith" | "painting" | "landscaping" | "tree_service" | "cleaning" | "movers" | "other";
         ChangePassword: {
             current_password: string;
             new_password: string;
@@ -1137,12 +1136,16 @@ export interface components {
         };
         Skill: {
             readonly id: number;
-            name: string;
-            description?: string | null;
+            readonly name: string;
+            readonly description: string | null;
+            readonly is_custom: boolean;
         };
         SkillBrief: {
             readonly id: number;
             readonly name: string;
+        };
+        SkillCreate: {
+            name: string;
         };
         SkippedJob: {
             job_id: number;
@@ -1897,6 +1900,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Skill"][];
+                };
+            };
+        };
+    };
+    skills_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["SkillCreate"];
+                "multipart/form-data": components["schemas"]["SkillCreate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"];
                 };
             };
         };

@@ -119,12 +119,10 @@ export const CATEGORY_LABEL: Record<JobCategory, string> = {
   locksmith: 'Locksmiths',
   painting: 'Painters',
   landscaping: 'Landscaping',
-  gardening: 'Nurseries & Gardening',
   tree_service: 'Tree Services',
   cleaning: 'Home Cleaning',
-  florist: 'Florists',
-  furniture: 'Furniture Stores',
   movers: 'Movers',
+  other: 'Other work', // a kind of work the organization added; its skill names it
 };
 
 export const COMPLEXITY_LABEL: Record<JobComplexity, string> = { minor: 'Minor', major: 'Major' };
@@ -140,12 +138,10 @@ export const CATEGORY_DEFAULT_MINUTES: Record<JobCategory, number> = {
   locksmith: 45,
   painting: 240,
   landscaping: 180,
-  gardening: 120,
   tree_service: 180,
   cleaning: 120,
-  florist: 60,
-  furniture: 90,
   movers: 240,
+  other: 60,
 };
 
 // US only for now. Keep in step with api.models.US_TIMEZONES.

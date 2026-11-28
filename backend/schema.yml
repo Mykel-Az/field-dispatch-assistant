@@ -748,7 +748,8 @@ paths:
   /api/skills/:
     get:
       operationId: skills_list
-      description: API endpoint that allows skills to be viewed or created.
+      description: The preset skills plus this organization's own; POST adds one of
+        its own (ADR-035).
       tags:
       - skills
       security:
@@ -761,6 +762,39 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Skill'
+          description: ''
+    post:
+      operationId: skills_create
+      description: Add a skill. A name that already exists (any case) returns that
+        skill with 200.
+      tags:
+      - skills
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SkillCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SkillCreate'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
           description: ''
   /api/technician/me/jobs/:
     get:
@@ -1150,12 +1184,10 @@ components:
       - locksmith
       - painting
       - landscaping
-      - gardening
-      - florist
       - tree_service
       - cleaning
-      - furniture
       - movers
+      - other
       type: string
       description: |-
         * `hvac` - Heating & Air Conditioning
@@ -1167,12 +1199,10 @@ components:
         * `locksmith` - Locksmiths
         * `painting` - Painters
         * `landscaping` - Landscaping
-        * `gardening` - Nurseries & Gardening
-        * `florist` - Florists
         * `tree_service` - Tree Services
         * `cleaning` - Home Cleaning
-        * `furniture` - Furniture Stores
         * `movers` - Movers
+        * `other` - Other work
     ChangePassword:
       type: object
       properties:
@@ -2316,12 +2346,18 @@ components:
           readOnly: true
         name:
           type: string
-          maxLength: 100
+          readOnly: true
         description:
           type: string
+          readOnly: true
           nullable: true
+        is_custom:
+          type: boolean
+          readOnly: true
       required:
+      - description
       - id
+      - is_custom
       - name
     SkillBrief:
       type: object
@@ -2334,6 +2370,14 @@ components:
           readOnly: true
       required:
       - id
+      - name
+    SkillCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+      required:
       - name
     SkippedJob:
       type: object

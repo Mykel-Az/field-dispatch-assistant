@@ -58,9 +58,11 @@ def test_helpers_are_never_in_the_major_list(db):
         )
 
 
-def test_there_are_fifteen_categories_and_fifteen_skills(db):
-    assert len(JobCategory.choices) == 15
-    assert Skill.objects.count() == 15
+def test_there_are_twelve_trades_one_other_and_twelve_preset_skills(db):
+    assert len(JobCategory.choices) == 13  # twelve trades and "Other work" (ADR-037)
+    assert Skill.objects.count() == 12
+    names = set(Skill.objects.values_list("name", flat=True))
+    assert not names & {"Florists", "Nurseries & Gardening", "Furniture Stores"}
 
 
 # ---- creating and reading ---------------------------------------------------
@@ -120,7 +122,8 @@ def test_categories_endpoint_lists_all_with_skill_ids(dispatcher_a):
     response = client_for(dispatcher_a).get("/api/job-categories/")
     assert response.status_code == 200
     rows = {r["value"]: r for r in response.json()}
-    assert len(rows) == 15
+    assert len(rows) == 13
+    assert rows["other"]["major_skill_ids"] == []  # a custom type brings its own skill
     electrician = Skill.objects.get(name=ELECTRIC).pk
     handyman = Skill.objects.get(name=HANDY).pk
     assert rows["electrical"]["label"] == "Electricians"
