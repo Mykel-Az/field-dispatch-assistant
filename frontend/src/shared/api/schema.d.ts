@@ -101,6 +101,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET /dashboard/?date=: the day at a glance (counts, who is busy, what needs a look). */
+        get: operations["dashboard_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/geocode/lookup/": {
         parameters: {
             query?: never;
@@ -700,6 +717,38 @@ export interface components {
          * @enum {string}
          */
         ComplexityEnum: "minor" | "major";
+        Dashboard: {
+            /** Format: date */
+            date: string;
+            total: number;
+            counts: {
+                [key: string]: number;
+            };
+            urgent_waiting: number;
+            technicians: components["schemas"]["DashboardTechnician"][];
+            attention: components["schemas"]["DashboardAttention"][];
+            week: components["schemas"]["DashboardDay"][];
+        };
+        DashboardAttention: {
+            id: number;
+            title: string;
+            status: string;
+            priority: string;
+            customer_name: string;
+        };
+        DashboardDay: {
+            /** Format: date */
+            date: string;
+            jobs: number;
+            unassigned: number;
+        };
+        DashboardTechnician: {
+            id: number;
+            name: string;
+            jobs: number;
+            done: number;
+            minutes: number;
+        };
         DayMetrics: {
             /** Format: date */
             plan_date: string;
@@ -1389,6 +1438,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+        };
+    };
+    dashboard_retrieve: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
                 };
             };
         };

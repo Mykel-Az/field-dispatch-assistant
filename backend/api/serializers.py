@@ -813,3 +813,35 @@ class JobCategoryInfoSerializer(serializers.Serializer):
     label = serializers.CharField()
     major_skill_ids = serializers.ListField(child=serializers.IntegerField())
     minor_skill_ids = serializers.ListField(child=serializers.IntegerField())
+
+
+class DashboardTechnicianSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    jobs = serializers.IntegerField()
+    done = serializers.IntegerField()
+    minutes = serializers.IntegerField()
+
+
+class DashboardAttentionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    status = serializers.CharField()
+    priority = serializers.CharField()
+    customer_name = serializers.CharField()
+
+
+class DashboardDaySerializer(serializers.Serializer):
+    date = serializers.DateField()
+    jobs = serializers.IntegerField()
+    unassigned = serializers.IntegerField()
+
+
+class DashboardSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    total = serializers.IntegerField()
+    counts = serializers.DictField(child=serializers.IntegerField())
+    urgent_waiting = serializers.IntegerField()
+    technicians = DashboardTechnicianSerializer(many=True)
+    attention = DashboardAttentionSerializer(many=True)
+    week = DashboardDaySerializer(many=True)

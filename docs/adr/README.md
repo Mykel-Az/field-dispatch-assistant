@@ -42,3 +42,4 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [035](035-custom-skills-per-organization.md) | Custom skills owned by one organization |
 | [036](036-searchable-skill-picker-and-form-dialog.md) | Searchable skill picker; technician form in a window |
 | [037](037-new-kinds-of-work-and-retiring-business-trades.md) | New kinds of work are skills; three business trades retired |
+| [038](038-dashboard-and-form-error-feedback.md) | Dashboard; forms that say what is missing |

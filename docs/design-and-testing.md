@@ -149,7 +149,7 @@ the row locks are removed). TIME: greedy choice of what to bump.
 ### Before/after metrics (ADR-030)
 `GET /schedule/metrics/?date=` measures the day's placed jobs as planned and as a naive
 round-robin would have placed them (skill-aware, in request order), both timed from the
-start of the day with the engine's own rules. The plan page shows late arrivals, minutes
+start of the day with the engine's own rules. The dashboard (ADR-038) shows late arrivals, minutes
 late, driving and workload spread as paired bars with a verdict each (shorter is better). Tests: hand-computed distances (82.8 vs
 228 miles) in `test_metrics.py` and `test_schedule_metrics.py`; mutation checks (ignore
 travel, ignore breaches, ignore skills, reverse stop order) each fail tests. Honest
@@ -309,8 +309,8 @@ CI (`.github/workflows/ci.yml`) runs the same on every push and pull request,
 backend against Postgres 16.
 
 ### Current size (collected, Sprint 3, after metrics)
-Backend 894 tests (including 8 that need Postgres or saved Nominatim responses),
-frontend 244. Per-file counts: `pytest --collect-only -q`.
+Backend 902 tests (including 8 that need Postgres or saved Nominatim responses),
+frontend 271. Per-file counts: `pytest --collect-only -q`.
 
 ### Quality bar (as followed in Sprint 2)
 - Every change ships with tests; a bug fix starts with a test that fails.
@@ -358,7 +358,7 @@ Method (ADR-030): the same placed jobs for a day, timed from the start of the da
 with the technicians and order the planner produced and once dealt out round-robin
 (skill-aware, in request order, ignoring distance, load and deadlines). The numbers
 below are from the seed data (`seed_demo --bulk 30`), planned for four consecutive days
-on 2026-11-27, 8 placed jobs per day, and shown on the plan page.
+on 2026-11-27, 8 placed jobs per day, and shown on the dashboard (it was on the plan page until ADR-038).
 
 | Day | SLA breaches (planner / round-robin) | Minutes late | Miles driven | Workload spread |
 |---|---|---|---|---|
@@ -391,6 +391,17 @@ sides use straight-line distances.
 - Map lines are straight, and the map keeps light tiles in dark mode.
 - The time zone rule has a small race window (ADR-024).
 - Real Nominatim responses are saved by a script run by hand; CI never calls it.
+
+## Dashboard and forms that say what is missing (ADR-038)
+`GET /dashboard/?date=` (dispatchers) returns one day's counts by status, the jobs that need
+a look (unassigned, incomplete, failed; high priority first, capped at 8), each active
+technician's jobs, finished jobs and booked minutes, and a 7-day strip of jobs and how many
+are still unassigned. The page shows those, links each job and "Plan this day", and holds the
+planner-vs-round-robin comparison (moved from the plan page). The jobs, technician and
+add-user forms no longer rely on the browser's own bubbles: each missing field is marked,
+named, focused, and summarised at the button; a skill missing inside the closed "Set
+automatically" block opens it. Tests: `test_dashboard.py` (8, mutation-checked),
+`dashboardModel`, `DashboardPage`, `formErrors`, and the three forms.
 
 ## Custom skills (ADR-035)
 A dispatcher can add a skill from the technician form and the new-job form. It belongs to

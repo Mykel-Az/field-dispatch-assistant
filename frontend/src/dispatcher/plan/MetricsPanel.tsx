@@ -38,7 +38,16 @@ function Bar({
 }
 
 /** The day as planned against dealing the same jobs out round-robin: shorter bars are better. */
-export default function MetricsPanel({ date, refreshKey }: { date: string; refreshKey: unknown }) {
+export default function MetricsPanel({
+  date,
+  refreshKey,
+  whenEmpty,
+}: {
+  date: string;
+  refreshKey: unknown;
+  /** Said when nobody has a job on the day yet, instead of showing nothing. */
+  whenEmpty?: string;
+}) {
   const [metrics, setMetrics] = useState<DayMetrics | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -61,7 +70,17 @@ export default function MetricsPanel({ date, refreshKey }: { date: string; refre
   }, [date, refreshKey]);
 
   if (failed) return <p className={`${ui.muted} mb-4`}>Could not load the comparison.</p>;
-  if (!metrics || metrics.jobs === 0) return null;
+  if (!metrics) return null;
+  if (metrics.jobs === 0) {
+    return whenEmpty ? (
+      <section aria-labelledby="metrics-title" className="mb-6">
+        <h2 id="metrics-title" className="mb-1 text-xl font-bold">
+          Planner vs round-robin
+        </h2>
+        <p className={ui.muted}>{whenEmpty}</p>
+      </section>
+    ) : null;
+  }
 
   const results = MEASURES.map((m) => ({ m, w: winner(m, metrics.plan, metrics.baseline) }));
   const better = results.filter((r) => r.w === 'planner').length;

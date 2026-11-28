@@ -316,3 +316,61 @@ describe('JobForm a kind of work that is not on the list', () => {
     expect(typeBox().value).toBe('x');
   });
 });
+
+describe('JobForm tells you what is missing', () => {
+  const invalid = () => [...host.querySelectorAll('[aria-invalid="true"]')];
+
+  it('does not send an empty form, marks each empty required field and lists them', async () => {
+    await mount();
+    await submit();
+    expect(api.createJob).not.toHaveBeenCalled();
+    expect(invalid()).toHaveLength(4); // name, problem, address and the day
+    expect(host.textContent).toContain('Enter the customer’s name.');
+    expect(host.textContent).toContain('Describe the problem in a sentence.');
+    expect(host.textContent).toContain('Enter the address.');
+    expect(host.textContent).toContain('The job is not created yet: check Name, Problem, Address and Day above.');
+  });
+
+  it('puts the cursor on the first field that needs attention', async () => {
+    vi.useFakeTimers();
+    try {
+      await mount();
+      await submit();
+      await act(async () => vi.runAllTimers());
+      expect(document.activeElement).toBe(labelled('Name'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears the mark once the field is filled in and the form is sent again', async () => {
+    await mount();
+    await submit();
+    await type(labelled('Name'), 'Ada Customer');
+    await type(host.querySelector('textarea') as unknown as HTMLInputElement, 'No heat');
+    await type(labelled('Address'), '1 Main St, Austin, TX 78701');
+    await type(labelled('Day'), '2026-11-20');
+    await submit();
+    expect(invalid()).toHaveLength(0);
+    expect(api.createJob).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the closed "Set automatically" block when a skill is missing', async () => {
+    await fillNewJob();
+    await press(host.querySelector('[aria-label="Remove HVAC"]') as HTMLElement);
+    await submit();
+    expect(api.createJob).not.toHaveBeenCalled();
+    expect(host.querySelector('details')?.hasAttribute('open')).toBe(true);
+    expect(host.textContent).toContain('Select at least one skill.');
+    expect(host.textContent).toContain('check Skills above');
+  });
+
+  it('marks a field the server refused, and names it in the summary', async () => {
+    const { ApiError } = await import('../../shared/api/http');
+    api.createJob.mockRejectedValue(new ApiError(400, { address: ['Could not find that address.'] }));
+    await fillNewJob();
+    await submit();
+    expect(invalid().length).toBeGreaterThan(0);
+    expect(host.textContent).toContain('check Address above');
+  });
+});

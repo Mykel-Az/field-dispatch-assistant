@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createUser, fetchSkills, updateTechnician, type Skill } from '../../shared/api/client';
 import { ApiError } from '../../shared/api/http';
 import type { Technician } from '../../shared/api/models';
+import { focusFirstInvalid, newAccountProblems } from '../../shared/formErrors';
 import { ui } from '../../shared/ui';
 import SkillPicker from './SkillPicker';
 import { withSkill } from './withSkill';
@@ -27,6 +28,7 @@ export default function TechnicianForm({ technician, onDone, onCancel }: Props) 
   const [skillIds, setSkillIds] = useState<number[]>(technician?.skills.map((s) => s.id) ?? []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     fetchSkills().then(setSkills).catch(() => setSkills([]));
@@ -34,8 +36,15 @@ export default function TechnicianForm({ technician, onDone, onCancel }: Props) 
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (skillIds.length === 0) {
-      setErrors({ skill_ids: 'Select at least one skill.' });
+    const problems = {
+      ...(editing ? {} : newAccountProblems({ full_name: fullName, email, password })),
+      ...(shiftStart ? {} : { shift_start: 'Set when the shift starts.' }),
+      ...(shiftEnd ? {} : { shift_end: 'Set when the shift ends.' }),
+      ...(skillIds.length === 0 ? { skill_ids: 'Choose at least one skill.' } : {}),
+    };
+    if (Object.keys(problems).length > 0) {
+      setErrors(problems);
+      setTimeout(() => focusFirstInvalid(formRef.current), 0);
       return;
     }
     setBusy(true);
@@ -76,22 +85,22 @@ export default function TechnicianForm({ technician, onDone, onCancel }: Props) 
   const showSummary = errors._ && !Object.keys(errors).some((k) => k !== '_');
 
   return (
-    <form onSubmit={onSubmit} className={ui.form}>
+    <form ref={formRef} onSubmit={onSubmit} className={ui.form} noValidate>
       {!editing && (
         <>
           <label className={ui.label}>
             Full name
-            <input className={ui.input} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+            <input className={ui.input} value={fullName} aria-invalid={errors.full_name ? true : undefined} onChange={(e) => setFullName(e.target.value)} />
             {fieldError('full_name')}
           </label>
           <label className={ui.label}>
             Email
-            <input className={ui.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input className={ui.input} type="email" value={email} aria-invalid={errors.email ? true : undefined} onChange={(e) => setEmail(e.target.value)} />
             {fieldError('email')}
           </label>
           <label className={ui.label}>
             Temporary password
-            <input className={ui.input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="new-password" />
+            <input className={ui.input} type="password" value={password} aria-invalid={errors.password ? true : undefined} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
             {fieldError('password')}
           </label>
         </>
@@ -100,12 +109,12 @@ export default function TechnicianForm({ technician, onDone, onCancel }: Props) 
       <div className={ui.row}>
         <label className={ui.label}>
           Shift starts
-          <input className={ui.input} type="time" value={shiftStart} onChange={(e) => setShiftStart(e.target.value)} required />
+          <input className={ui.input} type="time" value={shiftStart} aria-invalid={errors.shift_start ? true : undefined} onChange={(e) => setShiftStart(e.target.value)} />
           {fieldError('shift_start')}
         </label>
         <label className={ui.label}>
           Shift ends
-          <input className={ui.input} type="time" value={shiftEnd} onChange={(e) => setShiftEnd(e.target.value)} required />
+          <input className={ui.input} type="time" value={shiftEnd} aria-invalid={errors.shift_end ? true : undefined} onChange={(e) => setShiftEnd(e.target.value)} />
           {fieldError('shift_end')}
         </label>
       </div>
@@ -130,6 +139,7 @@ export default function TechnicianForm({ technician, onDone, onCancel }: Props) 
       <SkillPicker
         skills={skills}
         selectedIds={skillIds}
+        invalid={Boolean(errors.skill_ids)}
         onChange={setSkillIds}
         onAdded={(skill) => setSkills((list) => withSkill(list, skill))}
       />

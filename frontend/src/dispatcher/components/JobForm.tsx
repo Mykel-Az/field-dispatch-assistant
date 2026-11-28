@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   createJob,
   fetchOrganization,
@@ -30,6 +30,7 @@ import { timezoneLabel } from '../../shared/api/models';
 import { useOrgTimezone } from '../../shared/useOrgTimezone';
 import PinMap, { type LatLng } from '../../shared/map/PinMap';
 import { notifyJobsChanged } from '../../shared/usePolling';
+import { focusFirstInvalid, listOf } from '../../shared/formErrors';
 import { ui } from '../../shared/ui';
 
 const ZIP = /^\d{5}(-\d{4})?$/;
@@ -48,6 +49,20 @@ const typeButton = (on: boolean) =>
   `min-h-11 rounded-full border-[1.5px] px-4 text-sm font-semibold ${
     on ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line-strong bg-surface hover:bg-canvas'
   }`;
+
+// Where each field sits on the form, top to bottom, and what the person calls it.
+const FIELDS: [string, string][] = [
+  ['customer_name', 'Name'],
+  ['description', 'Problem'],
+  ['title', 'Title'],
+  ['address', 'Address'],
+  ['postal_code', 'ZIP code'],
+  ['slot_start', 'Day'],
+  ['slot_end', 'Time'],
+  ['any_time_on', 'Day'],
+  ['estimated_duration_minutes', 'Time needed'],
+  ['skill_ids', 'Skills'],
+];
 
 const hhmm = (t: string | null | undefined, fallback: string) =>
   t ? t.slice(0, 5) : fallback;
@@ -114,6 +129,8 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     job?.acceptable_skills.map((s) => s.id) ?? [],
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -200,8 +217,12 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
+    if (!customerName.trim()) found.customer_name = 'Enter the customer’s name.';
+    if (!description.trim()) found.description = 'Describe the problem in a sentence.';
+    if (editing && !titleText.trim()) found.title = 'Enter a title.';
     if (!locked) {
-      if (!ZIP.test(zip)) found.postal_code = 'Add the ZIP code, like 12345.';
+      if (!address.trim()) found.address = 'Enter the address.';
+      if (address.trim() && !ZIP.test(zip)) found.postal_code = 'Add the ZIP code, like 12345.';
       if (!urgent) {
         if (!slotDate) found.slot_start = 'Pick the day.';
         else if (!anyTime && slotEnd <= slotStart)
@@ -217,7 +238,12 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     const problems = validate();
     setErrors(problems);
     setConflict(false);
-    if (Object.keys(problems).length > 0) return;
+    if (Object.keys(problems).length > 0) {
+      // The skills and time sit in a closed block: open it so the message can be seen.
+      if (problems.skill_ids || problems.estimated_duration_minutes) setMoreOpen(true);
+      setTimeout(() => focusFirstInvalid(formRef.current), 0);
+      return;
+    }
 
     const title = editing ? titleText : deriveTitle(description, typeLabel);
     const phone = customerPhone.trim() === '' ? null : customerPhone.trim();
@@ -285,11 +311,14 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
       onSaved(saved);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) setConflict(true);
+      const fields = err instanceof ApiError ? err.fieldErrors : {};
       setErrors(
         err instanceof ApiError
-          ? { ...err.fieldErrors, _: err.message }
+          ? { ...fields, _: err.message }
           : { _: 'Could not reach the server.' },
       );
+      if (fields.skill_ids || fields.estimated_duration_minutes) setMoreOpen(true);
+      setTimeout(() => focusFirstInvalid(formRef.current), 0);
     } finally {
       setBusy(false);
     }
@@ -300,7 +329,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
   const showSummary = errors._ && !Object.keys(errors).some((k) => k !== '_');
 
   return (
-    <form onSubmit={onSubmit} className={ui.form} noValidate>
+    <form ref={formRef} onSubmit={onSubmit} className={ui.form} noValidate>
       {locked && (
         <p className={ui.notice}>
           This job is already planned, so its address, time and skills are
@@ -315,6 +344,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
             <input
               className={ui.input}
               value={customerName}
+              aria-invalid={errors.customer_name ? true : undefined}
               onChange={(e) => setCustomerName(e.target.value)}
               maxLength={50}
               required
@@ -423,6 +453,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
             className={ui.input}
             rows={3}
             value={description}
+            aria-invalid={errors.description ? true : undefined}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="e.g. The AC is blowing warm air since last night"
             required
@@ -435,6 +466,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
             <input
               className={ui.input}
               value={titleText}
+              aria-invalid={errors.title ? true : undefined}
               onChange={(e) => setTitleText(e.target.value)}
               maxLength={100}
               required
@@ -450,6 +482,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
           <input
             className={ui.input}
             value={address}
+            aria-invalid={errors.address ? true : undefined}
             onChange={(e) => setAddress(e.target.value)}
             onBlur={checkAddress}
             maxLength={255}
@@ -466,6 +499,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
             <input
               className={ui.input}
               value={postalCode}
+              aria-invalid={errors.postal_code ? true : undefined}
               onChange={(e) => setPostalCode(e.target.value)}
               onBlur={checkAddress}
               maxLength={10}
@@ -552,6 +586,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
                   className={ui.input}
                   type="date"
                   value={slotDate}
+                  aria-invalid={errors.slot_start ? true : undefined}
                   onChange={(e) => setSlotDate(e.target.value)}
                   disabled={locked}
                 />
@@ -626,7 +661,11 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
         {fieldError('priority')}
       </Section>
 
-      <details className="rounded-xl border border-line bg-canvas px-4 py-3">
+      <details
+        open={moreOpen}
+        onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+        className="rounded-xl border border-line bg-canvas px-4 py-3"
+      >
         <summary className="cursor-pointer text-sm font-semibold">
           Set automatically: about{' '}
           {Number(minutes) >= 60
@@ -659,6 +698,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
           <SkillPicker
             skills={skills}
             selectedIds={skillIds}
+            invalid={Boolean(errors.skill_ids)}
             disabled={locked}
             onChange={(ids) => {
               setSkillsTouched(true);
@@ -669,6 +709,18 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
         </div>
       </details>
       {fieldError('skill_ids')}
+
+      {(() => {
+        const bad = FIELDS.filter(([key]) => errors[key]).map(([, label]) => label);
+        return (
+          bad.length > 0 && (
+            <p role="alert" className={`${ui.error} font-semibold`}>
+              {editing ? 'Not saved yet' : 'The job is not created yet'}: check{' '}
+              {listOf([...new Set(bad)])} above.
+            </p>
+          )
+        );
+      })()}
 
       {showSummary && !conflict && (
         <p role="alert" className={ui.error}>

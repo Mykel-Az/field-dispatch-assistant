@@ -3,7 +3,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { HomeRedirect, PublicOnly, RequireAuth, RequireRole } from './auth/guards';
 import LoginPage from './auth/pages/LoginPage';
 import RegisterPage from './auth/pages/RegisterPage';
-import DashboardPage from './dispatcher/pages/home';
+import DashboardPage from './dispatcher/pages/DashboardPage';
 import JobNewPage from './dispatcher/pages/JobNewPage';
 import JobPage from './dispatcher/pages/JobPage';
 import JobsPage from './dispatcher/pages/JobsPage';

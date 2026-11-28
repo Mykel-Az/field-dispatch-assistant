@@ -10,6 +10,8 @@ interface Props {
   /** A skill that did not exist was just created; add it to the list the form keeps. */
   onAdded: (skill: Skill) => void;
   disabled?: boolean;
+  /** Mark the box red: the form was sent without a skill. */
+  invalid?: boolean;
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -25,6 +27,7 @@ export default function SkillPicker({
   onChange,
   onAdded,
   disabled = false,
+  invalid = false,
 }: Props) {
   const id = useId();
   const listId = `${id}-list`;
@@ -131,6 +134,7 @@ export default function SkillPicker({
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
+          aria-invalid={invalid ? true : undefined}
           aria-activedescendant={
             open && options[current] ? `${id}-${options[current].key}` : undefined
           }

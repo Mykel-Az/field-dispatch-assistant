@@ -71,3 +71,36 @@ describe('TechnicianForm custom skills', () => {
     );
   });
 });
+
+describe('TechnicianForm tells you what is missing', () => {
+  const submit = () =>
+    act(async () => {
+      host
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+  it('marks the empty name, email, password and skills instead of doing nothing', async () => {
+    await act(async () =>
+      root.render(<TechnicianForm onDone={() => undefined} onCancel={() => undefined} />),
+    );
+    await submit();
+    expect(api.createUser).not.toHaveBeenCalled();
+    expect(host.querySelectorAll('[aria-invalid="true"]')).toHaveLength(4);
+    expect(host.textContent).toContain('Enter the full name.');
+    expect(host.textContent).toContain('Enter an email address.');
+    expect(host.textContent).toContain('Choose a temporary password.');
+    expect(host.textContent).toContain('Choose at least one skill.');
+  });
+
+  it('saves an existing technician with no new account fields to fill in', async () => {
+    await act(async () =>
+      root.render(
+        <TechnicianForm technician={technician} onDone={() => undefined} onCancel={() => undefined} />,
+      ),
+    );
+    await submit();
+    expect(host.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    expect(api.updateTechnician).toHaveBeenCalledTimes(1);
+  });
+});

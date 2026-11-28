@@ -40,6 +40,7 @@ from .serializers import (
     GENERIC_LOGIN_ERROR,
     AvailableSlotSerializer,
     ChangePasswordSerializer,
+    DashboardSerializer,
     DayMetricsSerializer,
     ForceAssignResultSerializer,
     GeocodeLookupSerializer,
@@ -75,7 +76,7 @@ from .serializers import (
     UserSerializer,
     UserUpdateSerializer,
 )
-from .services import accounts, locations, scheduling
+from .services import accounts, dashboard, locations, scheduling
 from .services import jobs as job_service
 from .services import skills as skill_service
 from .services.accounts import (
@@ -821,6 +822,37 @@ class ScheduleView(APIView):
             plan_date=query.validated_data.get("date"),
         )
         return Response(ScheduleResultSerializer(result).data)
+
+
+class DashboardView(APIView):
+    """GET /dashboard/?date=: the day at a glance (counts, who is busy, what needs a look)."""
+
+    permission_classes = [IsDispatcher]
+
+    @extend_schema(
+        parameters=[OpenApiParameter("date", OpenApiTypes.DATE, required=False)],
+        responses=DashboardSerializer,
+    )
+    def get(self, request):
+        query = ScheduleQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        summary = dashboard.day_summary(
+            organization=request.user.organization,
+            day=query.validated_data.get("date"),
+        )
+        return Response(
+            DashboardSerializer(
+                {
+                    "date": summary.day,
+                    "total": summary.total,
+                    "counts": summary.counts,
+                    "urgent_waiting": summary.urgent_waiting,
+                    "technicians": summary.technicians,
+                    "attention": summary.attention,
+                    "week": summary.week,
+                }
+            ).data
+        )
 
 
 class ScheduleMetricsView(APIView):

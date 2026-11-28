@@ -10,6 +10,7 @@ import type {
   Organization,
   Page,
   RegisterInput,
+  Dashboard,
   DayMetrics,
   JobCategoryInfo,
   ScheduleResult,
@@ -71,6 +72,10 @@ export const fetchSchedule = (date?: string) =>
   get<ScheduleResult>(`/schedule/${date ? `?date=${encodeURIComponent(date)}` : ''}`);
 
 /** The day's plan measured against a naive round-robin on the same jobs (ADR-030). */
+/** The day at a glance for the dashboard (default: today on the organization's clock). */
+export const fetchDashboard = (date?: string) =>
+  get<Dashboard>(`/dashboard/${date ? `?date=${encodeURIComponent(date)}` : ''}`);
+
 export const fetchScheduleMetrics = (date?: string) =>
   get<DayMetrics>(`/schedule/metrics/${date ? `?date=${encodeURIComponent(date)}` : ''}`);
 

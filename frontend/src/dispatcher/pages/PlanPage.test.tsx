@@ -94,6 +94,15 @@ describe('PlanPage', () => {
     expect(host.querySelector('[role="status"]')).toBeNull();
   });
 
+  it('points to the Dashboard for the round-robin comparison instead of showing it here', async () => {
+    api.fetchSchedule.mockResolvedValue(done);
+    await mount();
+    const link = [...host.querySelectorAll('a')].find((a) => a.textContent === 'Dashboard');
+    expect(link?.getAttribute('href')).toBe('/dashboard?date=2026-11-02');
+    expect(host.textContent).not.toContain('Planner vs round-robin');
+    expect(api.fetchScheduleMetrics).not.toHaveBeenCalled();
+  });
+
   it('shows the plan that is already saved, without running anything', async () => {
     api.fetchSchedule.mockResolvedValue(done);
     await mount();

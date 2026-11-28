@@ -116,6 +116,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: ''
+  /api/dashboard/:
+    get:
+      operationId: dashboard_retrieve
+      description: 'GET /dashboard/?date=: the day at a glance (counts, who is busy,
+        what needs a look).'
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      tags:
+      - dashboard
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
   /api/geocode/lookup/:
     post:
       operationId: geocode_lookup_create
@@ -1223,6 +1245,92 @@ components:
       description: |-
         * `minor` - Minor
         * `major` - Major
+    Dashboard:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        total:
+          type: integer
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+        urgent_waiting:
+          type: integer
+        technicians:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardTechnician'
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardAttention'
+        week:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardDay'
+      required:
+      - attention
+      - counts
+      - date
+      - technicians
+      - total
+      - urgent_waiting
+      - week
+    DashboardAttention:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        customer_name:
+          type: string
+      required:
+      - customer_name
+      - id
+      - priority
+      - status
+      - title
+    DashboardDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        jobs:
+          type: integer
+        unassigned:
+          type: integer
+      required:
+      - date
+      - jobs
+      - unassigned
+    DashboardTechnician:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        jobs:
+          type: integer
+        done:
+          type: integer
+        minutes:
+          type: integer
+      required:
+      - done
+      - id
+      - jobs
+      - minutes
+      - name
     DayMetrics:
       type: object
       properties:

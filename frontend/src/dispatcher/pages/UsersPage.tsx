@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../../auth/useAuth';
 import {
   createUser,
@@ -15,6 +15,7 @@ import {
   StackedRow,
   StackedTable,
 } from '../../shared/components/StackedTable';
+import { focusFirstInvalid, newAccountProblems } from '../../shared/formErrors';
 import { ui } from '../../shared/ui';
 import { ROLE_LABEL, type CreateUserInput, type Role, type User } from '../../shared/api/models';
 
@@ -30,6 +31,7 @@ export default function UsersPage() {
   const [actionError, setActionError] = useState('');
   const [form, setForm] = useState(EMPTY);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -52,6 +54,12 @@ export default function UsersPage() {
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
+    const problems = newAccountProblems(form);
+    if (Object.keys(problems).length > 0) {
+      setFormErrors(problems);
+      setTimeout(() => focusFirstInvalid(formRef.current), 0);
+      return;
+    }
     setBusy(true);
     setFormErrors({});
     const input: CreateUserInput = {
@@ -141,10 +149,10 @@ export default function UsersPage() {
       {count > users.length && <p className={ui.muted}>Showing {users.length} of {count}.</p>}
 
       <h2 className={ui.h2}>Add a team member</h2>
-      <form onSubmit={onCreate} className={ui.form}>
-        <label className={ui.label}>Full name<input className={ui.input} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required />{err('full_name')}</label>
-        <label className={ui.label}>Email<input className={ui.input} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />{err('email')}</label>
-        <label className={ui.label}>Temporary password<input className={ui.input} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required autoComplete="new-password" />{err('password')}</label>
+      <form ref={formRef} onSubmit={onCreate} className={ui.form} noValidate>
+        <label className={ui.label}>Full name<input className={ui.input} value={form.full_name} aria-invalid={formErrors.full_name ? true : undefined} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />{err('full_name')}</label>
+        <label className={ui.label}>Email<input className={ui.input} type="email" value={form.email} aria-invalid={formErrors.email ? true : undefined} onChange={(e) => setForm({ ...form, email: e.target.value })} />{err('email')}</label>
+        <label className={ui.label}>Temporary password<input className={ui.input} type="password" value={form.password} aria-invalid={formErrors.password ? true : undefined} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" />{err('password')}</label>
         <label className={ui.label}>
           Role
           <select className={ui.input} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>

@@ -3,6 +3,7 @@ from rest_framework.routers import SimpleRouter
 
 from .views import (
     ChangePasswordView,
+    DashboardView,
     GeocodeLookupView,
     JobCategoriesView,
     JobViewSet,
@@ -44,6 +45,7 @@ urlpatterns = [
     path("geocode/lookup/", GeocodeLookupView.as_view(), name="geocode-lookup"),
     path("map/jobs/", MapJobsView.as_view(), name="map-jobs"),
     path("organization/", OrganizationView.as_view(), name="organization"),
+    path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("schedule/", ScheduleView.as_view(), name="schedule"),
     path("schedule/metrics/", ScheduleMetricsView.as_view(), name="schedule-metrics"),
     path(
