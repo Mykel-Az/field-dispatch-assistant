@@ -5,6 +5,7 @@ root_packages =
     geocoding
     api
     config
+    ai
 
 [importlinter:contract:domain-isolated]
 name = Domain layer must not import infrastructure
@@ -17,3 +18,16 @@ forbidden_modules =
     config
     django
     rest_framework
+
+
+[importlinter:contract:ai-isolated]
+name = AI layer must not import infrastructure or domain
+type = forbidden
+source_modules = 
+    ai
+forbidden_modules = 
+    api
+    config
+    django
+    rest_framework
+    dispatch_engine

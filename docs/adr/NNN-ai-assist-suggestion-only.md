@@ -1,0 +1,57 @@
+# ADR-NNN: AI assist is suggestion-only and outside the decision path
+
+Date: 2026-11-28 · Status: Accepted · Builds on [ADR-019](019-engine-never-sees-customer-details.md)
+(rename this file and the number above to the next free ADR number)
+
+## Context
+The product exists to help dispatchers decide faster and better. Two places have a
+real cost today: typing a job in (the dispatcher reads a customer's words and fills
+eight fields) and understanding the plan (reasons are codes and templated sentences).
+A language model is good at both. It is also unpredictable, can be down, is rate
+limited on a free tier, and the planner's value is that it is deterministic,
+testable and explainable. The rule has to keep the second without losing the first.
+
+## Decision
+1. **AI never decides.** Assignment, scoring, sequencing and replanning do not read
+   AI output. The two uses below only suggest or word things.
+2. **Job intake** (`POST /api/jobs/suggest/`): the description goes in, suggested
+   title, category, urgency, priority and duration come out. Output must be JSON
+   with a category from the enum, a title of at most 100 characters, a boolean
+   urgency, a known priority and a duration of 1-1440 minutes. Anything else rejects
+   the whole suggestion (422). Nothing is saved: the dispatcher accepts or edits each
+   field on the form.
+3. **Explanations** (`POST /api/schedule/explain/`): the engine's structured facts go
+   in (counts, late jobs, reasons), a short text comes out. Every number and every
+   mid-sentence name in the text must appear in the facts (`ai.check`). If not, or if
+   the call fails or is capped, the template wording of the same facts is returned.
+   The endpoint always answers 200 with usable text and says which wrote it (`source`).
+4. **Data rule** (extends ADR-019): intake sends the description only; explanations
+   send facts with job titles and technician names. Never customer name, phone or
+   address, never the stored sentence.
+5. **Provider behind an interface** (`ai.base.TextAssistant`), like geocoding: Google
+   Gemini free tier in production, a fake in tests and CI, an always-failing default
+   when nothing is configured. Settings: `AI_ENABLED`, `AI_ASSISTANT_CLASS`,
+   `AI_MONTHLY_CAP_PER_ORG`, `GEMINI_API_KEY`, `GEMINI_MODEL`.
+6. **Limits:** a per-user rate (`ai` throttle scope) and a per-organization monthly
+   cap on provider calls. One explanation call per plan state: repeats are cached.
+7. **Observability:** one log line per call with the outcome (ok, rejected, failed,
+   capped), ids only, no text. These counts go in the design document.
+8. **Switch:** `GET /api/ai/status/` lets pages hide their AI buttons when it is off.
+
+## Alternatives considered
+- **Let the model pick technicians**: less explainable, not reproducible, not testable
+  with property tests, and the cost of one bad call is a wrong dispatch.
+- **Free text in, free text out with no check**: simplest, but one invented number in
+  an explanation would be believed because it sits next to real ones.
+- **A paid provider**: more reliable, but this is a student project with no budget.
+
+## Trade-offs
+- The grounding check is strict (numbers and names only). It cannot catch a
+  sentence that is wrong in meaning but uses only known numbers and names. It makes
+  the AI text a convenience over facts that are shown anyway.
+- Free tiers have small limits and may use prompts to improve the provider's products.
+  Demo data only. Moving to a paid or self-hosted model is a settings change.
+- The monthly counter lives in the shared cache (database cache in production); it
+  is approximate under concurrency, which is acceptable for a cap.
+- Revisit trigger: real customer data in production, or a need for the model to see
+  more than the facts above. Both need a new ADR and a provider with a data-use agreement.
