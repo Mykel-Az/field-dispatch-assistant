@@ -29,7 +29,15 @@ class DaySummary:
     week: list
 
 
-def day_summary(*, organization, day: date | None = None, clock: Clock | None = None):
+def day_summary(
+    *,
+    organization,
+    day: date | None = None,
+    week_from: date | None = None,
+    clock: Clock | None = None,
+):
+    """`week_from` is where the 7-day strip starts (default: the day itself). The page keeps it
+    still while you click through the strip, so the days do not slide under your finger."""
     now = (clock or SystemClock()).now()
     day = day or local_date(now, organization.timezone)
     jobs = Job.objects.for_organization(organization)
@@ -89,16 +97,17 @@ def day_summary(*, organization, day: date | None = None, clock: Clock | None = 
         for j in waiting[:ATTENTION_LIMIT]
     ]
 
-    last = day + timedelta(days=WEEK_DAYS - 1)
+    first = week_from or day
+    last = first + timedelta(days=WEEK_DAYS - 1)
     per_day = {
         (row["scheduled_date"], row["status"]): row["n"]
-        for row in jobs.filter(scheduled_date__range=(day, last))
+        for row in jobs.filter(scheduled_date__range=(first, last))
         .values("scheduled_date", "status")
         .annotate(n=Count("id"))
     }
     week = []
     for offset in range(WEEK_DAYS):
-        d = day + timedelta(days=offset)
+        d = first + timedelta(days=offset)
         total_d = sum(n for (when, _), n in per_day.items() if when == d)
         week.append(
             {

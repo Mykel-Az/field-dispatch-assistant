@@ -73,8 +73,13 @@ export const fetchSchedule = (date?: string) =>
 
 /** The day's plan measured against a naive round-robin on the same jobs (ADR-030). */
 /** The day at a glance for the dashboard (default: today on the organization's clock). */
-export const fetchDashboard = (date?: string) =>
-  get<Dashboard>(`/dashboard/${date ? `?date=${encodeURIComponent(date)}` : ''}`);
+export const fetchDashboard = (date?: string, weekFrom?: string) => {
+  const query = new URLSearchParams();
+  if (date) query.set('date', date);
+  if (weekFrom) query.set('week_from', weekFrom);
+  const text = query.toString();
+  return get<Dashboard>(`/dashboard/${text ? `?${text}` : ''}`);
+};
 
 export const fetchScheduleMetrics = (date?: string) =>
   get<DayMetrics>(`/schedule/metrics/${date ? `?date=${encodeURIComponent(date)}` : ''}`);

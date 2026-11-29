@@ -157,3 +157,20 @@ def test_only_dispatchers_may_look(org_a):
     from rest_framework.test import APIClient
 
     assert APIClient().get(URL).status_code in (401, 403)
+
+
+def test_the_week_strip_can_start_on_another_day_than_the_one_on_view(
+    org_a, dispatcher_a
+):
+    job(org_a, day=DAY + datetime.timedelta(days=1))
+    url = f"/api/dashboard/?date={(DAY + datetime.timedelta(days=2)).isoformat()}&week_from={DAY.isoformat()}"
+    body = client_for(dispatcher_a).get(url).json()
+    assert body["date"] == "2026-11-04"  # the day on view
+    days = [d["date"] for d in body["week"]]
+    assert (days[0], days[-1]) == ("2026-11-02", "2026-11-08")  # the strip did not move
+    assert body["week"][1]["jobs"] == 1
+
+
+def test_a_bad_week_from_is_refused(dispatcher_a):
+    response = client_for(dispatcher_a).get("/api/dashboard/?week_from=soon")
+    assert response.status_code == 400

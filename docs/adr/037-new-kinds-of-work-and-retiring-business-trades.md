@@ -23,7 +23,7 @@ Furniture Stores describe shops, not the skills of a field technician.
 - **The planner is unchanged.** It matches the job's skills to the technician's skills,
   so the job is left unassigned, with the reason, until someone has the skill.
 - **Retired:** Florists, Nurseries & Gardening and Furniture Stores (categories, preset
-  skills and rules). Migration 0016 moves jobs of those categories to Other work, removes
+  skills and rules). Migration 0017 moves jobs of those categories to Other work, removes
   the skills from jobs and technicians, and gives Contractors & Handymen to anyone left with
   no skill. Going back restores the skills and rules; jobs already moved stay Other work.
   Twelve trades remain.

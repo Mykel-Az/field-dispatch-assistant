@@ -6,7 +6,7 @@ import type { Dashboard } from '../../shared/api/models';
 import StatusBadge from '../../shared/components/StatusBadge';
 import { usePolling } from '../../shared/usePolling';
 import { ui } from '../../shared/ui';
-import { hoursText, loadWidths, tilesFor } from '../dashboard/dashboardModel';
+import { addDays, hoursText, loadWidths, tilesFor } from '../dashboard/dashboardModel';
 import MetricsPanel from '../plan/MetricsPanel';
 import { todayOnClock } from '../plan/planModel';
 
@@ -22,8 +22,16 @@ export default function DashboardPage() {
   const [params, setParams] = useSearchParams();
   const asked = params.get('date') ?? '';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today;
-  const setDate = (next: string) =>
+  // Where the 7-day strip starts. It stays put while you click days inside it, and moves
+  // only when you pick a day outside it (the date box, "Today", a link).
+  const [stripStart, setStripStart] = useState(date);
+  const inStrip = date >= stripStart && date <= addDays(stripStart, 6);
+  const start = inStrip ? stripStart : date;
+  const setDate = (next: string) => {
+    const chosen = next || today;
+    setStripStart(chosen >= start && chosen <= addDays(start, 6) ? start : chosen);
     setParams(next && next !== today ? { date: next } : {}, { replace: true });
+  };
 
   const [data, setData] = useState<Dashboard | null>(null);
   const [failed, setFailed] = useState(false);
@@ -34,7 +42,7 @@ export default function DashboardPage() {
     let current = true;
     void (async () => {
       try {
-        const next = await fetchDashboard(date);
+        const next = await fetchDashboard(date, start);
         if (current) {
           setData(next);
           setFailed(false);
@@ -46,7 +54,7 @@ export default function DashboardPage() {
     return () => {
       current = false;
     };
-  }, [date, reloads]);
+  }, [date, start, reloads]);
   usePolling(() => setReloads((n) => n + 1));
 
   const tiles = data ? tilesFor(data) : [];

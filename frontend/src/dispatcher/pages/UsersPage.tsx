@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../auth/useAuth';
 import {
-  createUser,
   deactivateUser,
   fetchUsers,
   reactivateUser,
@@ -15,11 +14,10 @@ import {
   StackedRow,
   StackedTable,
 } from '../../shared/components/StackedTable';
-import { focusFirstInvalid, newAccountProblems } from '../../shared/formErrors';
+import Dialog from '../../shared/components/Dialog';
 import { ui } from '../../shared/ui';
-import { ROLE_LABEL, type CreateUserInput, type Role, type User } from '../../shared/api/models';
-
-const EMPTY = { email: '', password: '', full_name: '', role: 'dispatcher' as Role };
+import { ROLE_LABEL, type Role, type User } from '../../shared/api/models';
+import TeamMemberForm from '../components/TeamMemberForm';
 
 export default function UsersPage() {
   const { user: me } = useAuth();
@@ -29,10 +27,7 @@ export default function UsersPage() {
   const [activeFilter, setActiveFilter] = useState('');
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
-  const [form, setForm] = useState(EMPTY);
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const formRef = useRef<HTMLFormElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -52,33 +47,6 @@ export default function UsersPage() {
   }, [load]);
   
 
-  async function onCreate(e: FormEvent) {
-    e.preventDefault();
-    const problems = newAccountProblems(form);
-    if (Object.keys(problems).length > 0) {
-      setFormErrors(problems);
-      setTimeout(() => focusFirstInvalid(formRef.current), 0);
-      return;
-    }
-    setBusy(true);
-    setFormErrors({});
-    const input: CreateUserInput = {
-      email: form.email,
-      password: form.password,
-      full_name: form.full_name,
-      role: form.role,
-    };
-    try {
-      await createUser(input);
-      setForm(EMPTY);
-      await load();
-    } catch (err) {
-      setFormErrors(err instanceof ApiError ? { ...err.fieldErrors, _: err.message } : { _: 'Could not reach the server.' });
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function toggle(u: User) {
     setActionError('');
     try {
@@ -90,11 +58,26 @@ export default function UsersPage() {
     }
   }
 
-  const err = (k: string) => formErrors[k] && <span className={ui.error}>{formErrors[k]}</span>;
-
   return (
     <section className={ui.card}>
-      <h1 className={ui.h1}>Team</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Team</h1>
+        <button className={ui.btn} onClick={() => setAdding(true)}>
+          Add team member
+        </button>
+      </div>
+
+      {adding && (
+        <Dialog title="Add a team member" onClose={() => setAdding(false)}>
+          <TeamMemberForm
+            onCancel={() => setAdding(false)}
+            onDone={() => {
+              setAdding(false);
+              void load();
+            }}
+          />
+        </Dialog>
+      )}
 
       <div className={ui.row}>
         <label className={ui.label}>
@@ -147,26 +130,6 @@ export default function UsersPage() {
       </div>
       {/* TIME: first page only (50). Full-fidelity: next/previous paging. */}
       {count > users.length && <p className={ui.muted}>Showing {users.length} of {count}.</p>}
-
-      <h2 className={ui.h2}>Add a team member</h2>
-      <form ref={formRef} onSubmit={onCreate} className={ui.form} noValidate>
-        <label className={ui.label}>Full name<input className={ui.input} value={form.full_name} aria-invalid={formErrors.full_name ? true : undefined} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />{err('full_name')}</label>
-        <label className={ui.label}>Email<input className={ui.input} type="email" value={form.email} aria-invalid={formErrors.email ? true : undefined} onChange={(e) => setForm({ ...form, email: e.target.value })} />{err('email')}</label>
-        <label className={ui.label}>Temporary password<input className={ui.input} type="password" value={form.password} aria-invalid={formErrors.password ? true : undefined} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" />{err('password')}</label>
-        <label className={ui.label}>
-          Role
-          <select className={ui.input} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
-            {(Object.keys(ROLE_LABEL) as Role[]).filter((r) => r !== 'technician').map((r) => (
-              <option key={r} value={r}>{ROLE_LABEL[r]}</option>
-            ))}
-          </select>
-          {err('role')}
-        </label>
-
-        
-        {formErrors._ && !Object.keys(formErrors).some((k) => k !== '_') && <p role="alert" className={ui.error}>{formErrors._}</p>}
-        <button className={ui.btn} disabled={busy}>{busy ? 'Adding…' : 'Add member'}</button>
-      </form>
     </section>
   );
 }

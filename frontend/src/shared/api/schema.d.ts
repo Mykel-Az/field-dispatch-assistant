@@ -1446,6 +1446,7 @@ export interface operations {
         parameters: {
             query?: {
                 date?: string;
+                week_from?: string;
             };
             header?: never;
             path?: never;

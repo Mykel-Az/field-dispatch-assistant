@@ -309,8 +309,8 @@ CI (`.github/workflows/ci.yml`) runs the same on every push and pull request,
 backend against Postgres 16.
 
 ### Current size (collected, Sprint 3, after metrics)
-Backend 902 tests (including 8 that need Postgres or saved Nominatim responses),
-frontend 271. Per-file counts: `pytest --collect-only -q`.
+Backend 904 tests (including 8 that need Postgres or saved Nominatim responses),
+frontend 279. Per-file counts: `pytest --collect-only -q`.
 
 ### Quality bar (as followed in Sprint 2)
 - Every change ships with tests; a bug fix starts with a test that fails.
@@ -396,7 +396,8 @@ sides use straight-line distances.
 `GET /dashboard/?date=` (dispatchers) returns one day's counts by status, the jobs that need
 a look (unassigned, incomplete, failed; high priority first, capped at 8), each active
 technician's jobs, finished jobs and booked minutes, and a 7-day strip of jobs and how many
-are still unassigned. The page shows those, links each job and "Plan this day", and holds the
+are still unassigned (it starts at `week_from`, which the page keeps still while you click
+days inside it). The page shows those, links each job and "Plan this day", and holds the
 planner-vs-round-robin comparison (moved from the plan page). The jobs, technician and
 add-user forms no longer rely on the browser's own bubbles: each missing field is marked,
 named, focused, and summarised at the button; a skill missing inside the closed "Set

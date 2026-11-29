@@ -127,6 +127,11 @@ paths:
         schema:
           type: string
           format: date
+      - in: query
+        name: week_from
+        schema:
+          type: string
+          format: date
       tags:
       - dashboard
       security:

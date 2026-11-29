@@ -14,6 +14,12 @@ required field was empty: the dispatcher could not tell why Create "did not work
   each technician's booked time; the next seven days with how many jobs still wait; and the
   planner-vs-round-robin comparison. One request (`GET /dashboard/`), read-only, tenant-scoped,
   refreshed every 30 s like the lists (ADR-009).
+- **The 7-day strip stays still while you click inside it.** The first version started the
+  strip on the chosen day, so every click shifted the days and the previous day vanished.
+  The strip now has its own start (`week_from`), which moves only when you pick a day
+  outside it (the date box, Today, a link).
+- **The Team page adds members in a window**, like Technicians (ADR-036), instead of a form
+  under the list.
 - **The comparison moved from the plan page to the dashboard.** The plan page now links to it.
   The recorded multi-day benchmark in the design document is the same measure over four
   days; the dashboard shows it live for any day.

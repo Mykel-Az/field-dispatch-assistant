@@ -845,3 +845,8 @@ class DashboardSerializer(serializers.Serializer):
     technicians = DashboardTechnicianSerializer(many=True)
     attention = DashboardAttentionSerializer(many=True)
     week = DashboardDaySerializer(many=True)
+
+
+class DashboardQuerySerializer(serializers.Serializer):
+    date = serializers.DateField(required=False)
+    week_from = serializers.DateField(required=False)

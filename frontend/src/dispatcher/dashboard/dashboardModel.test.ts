@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hoursText, loadWidths, tilesFor } from './dashboardModel';
 
+import { addDays, hoursText, loadWidths, tilesFor } from './dashboardModel';
 const counts = {
   unassigned: 3,
   assigned: 4,
@@ -56,5 +56,15 @@ describe('hoursText', () => {
     expect(hoursText(45)).toBe('45 min');
     expect(hoursText(60)).toBe('1 h');
     expect(hoursText(135)).toBe('2 h 15 min');
+  });
+});
+
+describe('addDays', () => {
+  it('counts calendar days across month and year ends and leap days', () => {
+    expect(addDays('2026-11-02', 6)).toBe('2026-11-08');
+    expect(addDays('2026-11-28', 3)).toBe('2026-12-01');
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+    expect(addDays('2026-03-08', 1)).toBe('2026-03-09'); // a clock change is not a day short
   });
 });

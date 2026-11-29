@@ -90,7 +90,7 @@ const text = () => host.textContent ?? '';
 describe('DashboardPage', () => {
   it('shows today by default and asks the server for that day', async () => {
     await mount();
-    expect(api.fetchDashboard).toHaveBeenCalledWith('2026-11-02');
+    expect(api.fetchDashboard).toHaveBeenCalledWith('2026-11-02', '2026-11-02');
     expect(text()).toContain('Monday, November 2 (today)');
   });
 
@@ -144,11 +144,38 @@ describe('DashboardPage', () => {
       b.textContent?.includes('Nov 4'),
     );
     await act(async () => (day as HTMLElement).click());
-    expect(api.fetchDashboard).toHaveBeenLastCalledWith('2026-11-04');
+    expect(api.fetchDashboard).toHaveBeenLastCalledWith('2026-11-04', '2026-11-02');
     await act(async () => root.unmount());
     root = createRoot(host);
     await mount('/dashboard?date=2026-11-03');
-    expect(api.fetchDashboard).toHaveBeenLastCalledWith('2026-11-03');
+    expect(api.fetchDashboard).toHaveBeenLastCalledWith('2026-11-03', '2026-11-03');
+  });
+
+  it('keeps the 7-day strip still when you click a day inside it', async () => {
+    await mount();
+    const days = () =>
+      [...host.querySelectorAll('[aria-pressed]')].map((b) => b.textContent?.slice(0, 9));
+    const before = days();
+    const day = [...host.querySelectorAll('[aria-pressed]')].find((b) =>
+      b.textContent?.includes('Nov 7'),
+    );
+    await act(async () => (day as HTMLElement).click());
+    expect(api.fetchDashboard).toHaveBeenLastCalledWith('2026-11-07', '2026-11-02');
+    expect(days()).toEqual(before);
+    expect(host.querySelector('[aria-pressed="true"]')?.textContent).toContain('Nov 7');
+  });
+
+  it('moves the strip only when the chosen day is outside it', async () => {
+    await mount();
+    const box = host.querySelector('input[type=date]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        box,
+        '2026-11-20',
+      );
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(api.fetchDashboard).toHaveBeenLastCalledWith('2026-11-20', '2026-11-20');
   });
 
   it('links to the planner for the day on view', async () => {

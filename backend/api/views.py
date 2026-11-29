@@ -40,6 +40,7 @@ from .serializers import (
     GENERIC_LOGIN_ERROR,
     AvailableSlotSerializer,
     ChangePasswordSerializer,
+    DashboardQuerySerializer,
     DashboardSerializer,
     DayMetricsSerializer,
     ForceAssignResultSerializer,
@@ -830,15 +831,19 @@ class DashboardView(APIView):
     permission_classes = [IsDispatcher]
 
     @extend_schema(
-        parameters=[OpenApiParameter("date", OpenApiTypes.DATE, required=False)],
+        parameters=[
+            OpenApiParameter("date", OpenApiTypes.DATE, required=False),
+            OpenApiParameter("week_from", OpenApiTypes.DATE, required=False),
+        ],
         responses=DashboardSerializer,
     )
     def get(self, request):
-        query = ScheduleQuerySerializer(data=request.query_params)
+        query = DashboardQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         summary = dashboard.day_summary(
             organization=request.user.organization,
             day=query.validated_data.get("date"),
+            week_from=query.validated_data.get("week_from"),
         )
         return Response(
             DashboardSerializer(
