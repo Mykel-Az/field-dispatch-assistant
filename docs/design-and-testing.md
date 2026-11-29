@@ -310,7 +310,7 @@ backend against Postgres 16.
 
 ### Current size (collected, Sprint 3, after metrics)
 Backend 1013 tests (including 8 that need Postgres or saved Nominatim responses),
-frontend 289. Per-file counts: `pytest --collect-only -q`.
+frontend 294. Per-file counts: `pytest --collect-only -q`.
 
 ### Quality bar (as followed in Sprint 2)
 - Every change ships with tests; a bug fix starts with a test that fails.

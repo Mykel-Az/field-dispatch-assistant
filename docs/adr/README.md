@@ -46,3 +46,4 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [039](039-ai-assist-suggestion-only.md) | AI assist: optional, suggestion only, grounded or template |
 | [040](040-real-road-distances-plug-and-play.md) | Real road distances as a removable plug-in |
 | [041](041-planner-benchmark.md) | Seeded benchmark harness for the planner |
+| [042](042-settings-placement-and-office-location.md) | Settings with the account; office location found or placed, not typed |

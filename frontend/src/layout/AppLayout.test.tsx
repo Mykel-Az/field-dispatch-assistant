@@ -86,7 +86,7 @@ describe('AppLayout drawer', () => {
     await open();
     const links = [...drawer()!.querySelectorAll('a')];
     expect(links.map((a) => a.textContent)).toEqual([
-      'Dashboard', 'Jobs', 'Plan', 'Map', 'Technicians', 'Organization',
+      'Dashboard', 'Jobs', 'Plan', 'Map', 'Technicians', 'Settings',
     ]);
     expect(links.find((a) => a.textContent === 'Map')!.getAttribute('aria-current')).toBe('page');
   });

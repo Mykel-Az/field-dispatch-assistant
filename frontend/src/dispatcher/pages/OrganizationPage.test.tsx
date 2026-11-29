@@ -8,8 +8,13 @@ import OrganizationPage from './OrganizationPage';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const api = vi.hoisted(() => ({ fetchOrganization: vi.fn(), updateOrganization: vi.fn(), fetchAiStatus: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchOrganization: vi.fn(), updateOrganization: vi.fn(), fetchAiStatus: vi.fn(), lookupAddress: vi.fn() }));
 vi.mock('../../shared/api/client', () => api);
+vi.mock('../components/OfficeSpotDialog', () => ({
+  default: ({ onUse }: { onUse: (s: { lat: number; lng: number }) => void }) => (
+    <button type="button" onClick={() => onUse({ lat: 1.5, lng: 2.5 })}>mock-use-spot</button>
+  ),
+}));
 const auth = vi.hoisted(() => ({ role: 'head_dispatcher' }));
 vi.mock('../../auth/useAuth', () => ({
   useAuth: () => ({ user: { role: auth.role }, refreshUser: vi.fn().mockResolvedValue(undefined) }),
@@ -156,5 +161,57 @@ describe('OrganizationPage AI switches', () => {
     await mount();
     expect(box('Explain the plan').disabled).toBe(true);
     auth.role = 'head_dispatcher';
+  });
+});
+
+describe('OrganizationPage location', () => {
+  const button = (text: string) =>
+    [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text)) as HTMLButtonElement;
+
+  it('has no latitude or longitude fields', async () => {
+    await mount();
+    expect(host.textContent).not.toContain('Latitude');
+    expect(host.textContent).not.toContain('Longitude');
+  });
+
+  it('finds a changed address before saving, and saves what it found', async () => {
+    api.lookupAddress.mockResolvedValue({ status: 'ok', lat: 40.1, lng: -80.2, label: 'Main St, Pittsburgh' });
+    await mount();
+    await type(field('Address'), '9 New Rd');
+    await save();
+    expect(api.lookupAddress).toHaveBeenCalledWith('9 New Rd', '');
+    expect(api.updateOrganization).toHaveBeenCalledWith(
+      expect.objectContaining({ address: '9 New Rd', lat: 40.1, lng: -80.2 }),
+    );
+  });
+
+  it('does not save a changed address it cannot find, and offers the map', async () => {
+    api.lookupAddress.mockResolvedValue({ status: 'failed', lat: null, lng: null, label: '' });
+    await mount();
+    await type(field('Address'), 'Nowhere 1');
+    await save();
+    expect(api.updateOrganization).not.toHaveBeenCalled();
+    expect(host.textContent).toContain('could not find that address');
+    expect(button('Place it on the map')).toBeTruthy();
+  });
+
+  it('saves the spot placed on the map', async () => {
+    api.lookupAddress.mockResolvedValue({ status: 'failed', lat: null, lng: null, label: '' });
+    await mount();
+    await type(field('Address'), 'Nowhere 1');
+    await act(async () => button('Find this address').click());
+    await act(async () => button('Place it on the map').click());
+    await act(async () => button('mock-use-spot').click());
+    await save();
+    expect(api.updateOrganization).toHaveBeenCalledWith(
+      expect.objectContaining({ address: 'Nowhere 1', lat: 1.5, lng: 2.5 }),
+    );
+  });
+
+  it('an unchanged address is saved without a lookup', async () => {
+    await mount();
+    await save();
+    expect(api.lookupAddress).not.toHaveBeenCalled();
+    expect(api.updateOrganization).toHaveBeenCalledWith(expect.objectContaining({ lat: 30.2, lng: -97.7 }));
   });
 });

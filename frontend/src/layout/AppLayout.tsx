@@ -7,7 +7,7 @@ import { useOrgTimezone } from '../shared/useOrgTimezone';
 import ThemeToggle from '../shared/components/ThemeToggle';
 import { ui } from '../shared/ui';
 import NavDrawer from './NavDrawer';
-import { navItems } from './navItems';
+import { navItems, settingsItem } from './navItems';
 
 const link = ({ isActive }: { isActive: boolean }) =>
   `block rounded-xl px-4 py-3 font-medium ${
@@ -41,6 +41,7 @@ export default function AppLayout() {
   initOrgTimezone(user.organization.timezone);
 
   const items = navItems(user.role);
+  const settings = settingsItem(user.role);
   const hasMenu = items.length > 1;
   const open = openAt === location.key;
   const close = () => setOpenAt(null);
@@ -64,6 +65,11 @@ export default function AppLayout() {
       <span className="text-sm text-ink-muted">
         {user.full_name} · {ROLE_LABEL[user.role]}
       </span>
+      {settings && (
+        <NavLink to={settings.to} className={link}>
+          {settings.label}
+        </NavLink>
+      )}
       <ThemeToggle />
       <button className={ui.btnSmall} onClick={leave}>Sign out</button>
     </div>
