@@ -111,7 +111,7 @@ REST_FRAMEWORK = {
         "login": "10/min",
         # address lookups hit an outside service: keep one user from flooding it
         "geocode": "30/min",
-        # "ai": "10/min",
+        "ai": "10/min",
     },
     # How many reverse proxies sit in front of Django. Wrong values let a client
     # spoof its IP via X-Forwarded-For and dodge throttling. Set from the S1-1e spike.
@@ -181,6 +181,9 @@ AUTH_USER_MODEL = "api.CustomUser"
 # Geocoding provider (dotted path to a class with .geocode(address, postal_code)).
 # The default fails every lookup on purpose: real coordinates only come from a
 # real provider. Tests and local development override it with the fake.
+# Real road distances (ADR-040). Empty = straight line. Example: https://router.example.com
+ROAD_PROVIDER_URL = os.getenv("ROAD_PROVIDER_URL", "")
+
 GEOCODER_CLASS = os.getenv("GEOCODER_CLASS", "geocoding.base.UnavailableGeocoder")
 
 # Planner decision trail. PLANNER_LOG_LEVEL=DEBUG prints, for every job, who was
@@ -200,7 +203,7 @@ LOGGING = {
     "loggers": PLANNER_LOGGERS,
 }
 
-
-# AI_ENABLED = os.getenv("AI_ENABLED", "false").lower() == "true"
-# AI_ASSISTANT_CLASS = os.getenv("AI_ASSISTANT_CLASS", "ai.gemini.GeminiAssistant")
-# AI_MONTHLY_CAP_PER_ORG = int(os.getenv("AI_MONTHLY_CAP_PER_ORG", "200"))
+# AI assist (ADR-039). Off unless AI_ENABLED=true and a key is set; the app works without it.
+AI_ENABLED = os.getenv("AI_ENABLED", "false").lower() == "true"
+AI_ASSISTANT_CLASS = os.getenv("AI_ASSISTANT_CLASS", "ai.gemini.GeminiAssistant")
+AI_MONTHLY_CAP_PER_ORG = int(os.getenv("AI_MONTHLY_CAP_PER_ORG", "200"))

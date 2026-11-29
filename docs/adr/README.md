@@ -43,3 +43,6 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [036](036-searchable-skill-picker-and-form-dialog.md) | Searchable skill picker; technician form in a window |
 | [037](037-new-kinds-of-work-and-retiring-business-trades.md) | New kinds of work are skills; three business trades retired |
 | [038](038-dashboard-and-form-error-feedback.md) | Dashboard; forms that say what is missing |
+| [039](039-ai-assist-suggestion-only.md) | AI assist: optional, suggestion only, grounded or template |
+| [040](040-real-road-distances-plug-and-play.md) | Real road distances as a removable plug-in |
+| [041](041-planner-benchmark.md) | Seeded benchmark harness for the planner |

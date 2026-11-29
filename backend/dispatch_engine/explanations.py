@@ -251,7 +251,7 @@ def assignment_sentence(
     return " ".join(parts)
 
 
-def _why_not(reason: Reason, label: str) -> str:
+def why_not(reason: Reason, label: str) -> str:
     facts = reason.facts
     if reason.code == ReasonCode.UNAVAILABLE:
         return f"{label} is unavailable"
@@ -276,7 +276,7 @@ def unassigned_sentence(
     if head["technicians_checked"] == 0:
         return f"There are no technicians to assign “{job.label}” to."
     clauses = [
-        _why_not(reason, technicians[int(reason.facts["technician_id"])].label)
+        why_not(reason, technicians[int(reason.facts["technician_id"])].label)
         for reason in unassigned.explanation.reasons
         if reason.code != ReasonCode.NO_FEASIBLE_TECHNICIAN
     ]

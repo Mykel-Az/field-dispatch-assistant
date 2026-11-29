@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-# from .ai_views import AIStatusView, JobSuggestView, ScheduleExplainView
+from .ai_views import AIStatusView, JobSuggestView, ScheduleExplainView
 from .views import (
     ChangePasswordView,
     DashboardView,
@@ -68,8 +68,8 @@ urlpatterns = [
         TechnicianIncompleteView.as_view(),
         name="technician-job-incomplete",
     ),
+    path("ai/status/", AIStatusView.as_view(), name="ai-status"),
+    path("jobs/suggest/", JobSuggestView.as_view(), name="job-suggest"),
+    path("schedule/explain/", ScheduleExplainView.as_view(), name="schedule-explain"),
     path("", include(router.urls)),
-    # path("ai/status/", AIStatusView.as_view(), name="ai-status"),
-    # path("jobs/suggest/", JobSuggestView.as_view(), name="job-suggest"),
-    # path("schedule/explain/", ScheduleExplainView.as_view(), name="schedule-explain"),
 ]

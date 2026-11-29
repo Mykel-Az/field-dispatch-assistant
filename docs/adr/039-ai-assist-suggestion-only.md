@@ -1,7 +1,6 @@
-# ADR-NNN: AI assist is suggestion-only and outside the decision path
+# ADR-039: AI assist is suggestion-only and outside the decision path
 
-Date: 2026-11-28 · Status: Accepted · Builds on [ADR-019](019-engine-never-sees-customer-details.md)
-(rename this file and the number above to the next free ADR number)
+Date: 2026-11-29 · Status: Accepted · Builds on [ADR-019](019-engine-never-sees-customer-details.md)
 
 ## Context
 The product exists to help dispatchers decide faster and better. Two places have a
@@ -55,3 +54,18 @@ testable and explainable. The rule has to keep the second without losing the fir
   is approximate under concurrency, which is acceptable for a cap.
 - Revisit trigger: real customer data in production, or a need for the model to see
   more than the facts above. Both need a new ADR and a provider with a data-use agreement.
+
+## Implementation notes (TIME label: written after the ADR was drafted)
+- **Plug and play.** Off unless `AI_ENABLED=true`; with it off the app is exactly as
+  before (the buttons are hidden, `/api/jobs/suggest/` answers 503, explanations are the
+  template wording). To remove the feature: delete `backend/ai/`, `api/ai_views.py`,
+  `api/services/ai_assist.py`, the three URL lines and the two front-end components.
+- `ai/` imports nothing from Django, the API or the engine (import-linter contract).
+  The categories in the intake prompt come from `JobCategory` at call time, so a new
+  trade needs no prompt edit; `other` is offered when nothing fits.
+- The key travels in a header, never in a URL, and is not logged.
+- The monthly counter is a cache counter (no migration), keyed by organization and month.
+- **Not verified here:** the live Gemini call. The sandbox cannot reach the provider, so
+  the adapter is tested against recorded response shapes with an injected fetch. The first
+  real call is part of the manual pre-demo check; if it fails, the user sees the manual
+  form or the template wording and nothing else changes.

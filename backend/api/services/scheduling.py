@@ -17,11 +17,11 @@ from django.db import transaction
 from django.db.models import F, Max, Q
 from django.utils import timezone
 
+from api.services.distance import get_distance_provider
 from dispatch_engine import lifecycle as lc
 from dispatch_engine.assignment import assign_jobs
 from dispatch_engine.bumping import BumpCandidate, pick_bump, urgent_fit
 from dispatch_engine.clock import Clock, FixedClock, SystemClock
-from dispatch_engine.distance import HaversineProvider
 from dispatch_engine.explanations import (
     assignment_sentence,
     explain_forced,
@@ -117,7 +117,7 @@ def generate_schedule(
     config = org_to_config(organization)
     now = (clock or SystemClock()).now()  # read once: the whole run uses this instant
     plan_date = plan_date or local_date(now, organization.timezone)
-    distance = HaversineProvider(speed_mph=config.speed_mph)
+    distance = get_distance_provider(config.speed_mph)
 
     with transaction.atomic():
         # One planner run per organization at a time: a second run waits here, then
@@ -461,7 +461,7 @@ def force_assign(
     organization = job.organization
     config = org_to_config(organization)
     now = (clock or SystemClock()).now()
-    distance = HaversineProvider(speed_mph=config.speed_mph)
+    distance = get_distance_provider(config.speed_mph)
 
     with transaction.atomic():
         # Same lock as a planner run: they take turns, so neither sees a stale day.
@@ -619,7 +619,7 @@ def day_metrics(
     config = org_to_config(organization)
     now = (clock or SystemClock()).now()
     plan_date = plan_date or local_date(now, organization.timezone)
-    distance = HaversineProvider(speed_mph=config.speed_mph)
+    distance = get_distance_provider(config.speed_mph)
     day_opens = at_local(plan_date, organization.work_start, organization.timezone)
 
     day = Job.objects.for_organization(organization).filter(scheduled_date=plan_date)
@@ -707,7 +707,7 @@ def reestimate_after_finish(*, technician, finished_job, clock=None) -> int:
             [job_to_view(j, urgent_clock_start=day_opens) for j in remaining],
             tech_view,
             config,
-            HaversineProvider(speed_mph=config.speed_mph),
+            get_distance_provider(config.speed_mph),
             now=now,
             position=where,
         )
@@ -748,7 +748,7 @@ def available_slots(*, job, days=7, clock=None):
     now = (clock or SystemClock()).now()
     today = local_date(now, organization.timezone)
     days = max(1, min(int(days), MAX_SLOT_DAYS))
-    distance = HaversineProvider(speed_mph=config.speed_mph)
+    distance = get_distance_provider(config.speed_mph)
     base_view = job_to_view(job)
 
     technicians = list(

@@ -309,8 +309,8 @@ CI (`.github/workflows/ci.yml`) runs the same on every push and pull request,
 backend against Postgres 16.
 
 ### Current size (collected, Sprint 3, after metrics)
-Backend 904 tests (including 8 that need Postgres or saved Nominatim responses),
-frontend 279. Per-file counts: `pytest --collect-only -q`.
+Backend 985 tests (including 8 that need Postgres or saved Nominatim responses),
+frontend 283. Per-file counts: `pytest --collect-only -q`.
 
 ### Quality bar (as followed in Sprint 2)
 - Every change ships with tests; a bug fix starts with a test that fails.
@@ -476,8 +476,9 @@ How its output was verified:
 - Customer data is not sent to any AI tool, and the engine takes no names, phones or
   addresses (ADR-019).
 
-**AI features inside the product:** not built. The planned ones (AI-worded explanations
-that restate the engine's structured reasons, and free-text intake) would sit outside the
-decision path: the engine alone decides, and the structured explanation stays the
-source of truth. They are listed as stretch work, so nothing in this document or the
-ADRs depends on them.
+**AI features inside the product:** built as an optional plug-in (ADR-039), off unless
+`AI_ENABLED=true`. Two uses, both outside the decision path: suggested job fields from a
+description, and a day summary or "why not technician X?" answer worded by the model. The
+engine alone decides. Model text is used only if every number and name in it is in the
+facts; otherwise the template wording is shown, and the screen says which wrote it. The
+tests use a fake provider; the live Gemini call was not exercised in development.

@@ -160,3 +160,12 @@ export const fetchMapJobs = (filters: JobFilterValues = NO_FILTERS) => {
   const qs = params.toString();
   return get<{ results: MapPin[]; truncated: boolean }>(`/map/jobs/${qs ? `?${qs}` : ''}`);
 };
+
+// --- AI assist (ADR-039): optional, suggestion only ---
+export type AiExplanation = components['schemas']['ExplainResult'];
+export type JobSuggestion = components['schemas']['JobSuggestion'];
+export const fetchAiStatus = () => get<{ enabled: boolean }>('/ai/status/');
+export const suggestJob = (description: string) =>
+  post<JobSuggestion>('/jobs/suggest/', { description });
+export const explainDay = (date: string) =>
+  post<AiExplanation>('/schedule/explain/', { date });
