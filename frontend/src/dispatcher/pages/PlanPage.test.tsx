@@ -36,7 +36,7 @@ let root: Root;
 let host: HTMLElement;
 beforeEach(() => {
   api.fetchSchedule.mockReset().mockResolvedValue(nothing);
-  api.fetchAiStatus.mockReset().mockResolvedValue({ enabled: false });
+  api.fetchAiStatus.mockReset().mockResolvedValue({ enabled: false, intake: false, explain: false });
   api.generateSchedule.mockReset();
   api.fetchTechnicians.mockReset().mockResolvedValue([]);
   api.fetchJobs.mockReset().mockResolvedValue({ results: [], next: null });

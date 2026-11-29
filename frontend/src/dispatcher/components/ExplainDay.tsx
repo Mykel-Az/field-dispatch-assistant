@@ -5,7 +5,7 @@ import { useAiEnabled } from './useAiEnabled';
 
 /** A plain-words summary of the day. Shown only when AI assist is on; says who wrote it. */
 export default function ExplainDay({ date }: { date: string }) {
-  const enabled = useAiEnabled();
+  const enabled = useAiEnabled('explain');
   const [result, setResult] = useState<AiExplanation | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

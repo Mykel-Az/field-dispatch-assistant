@@ -34,6 +34,7 @@ import PinMap, { type LatLng } from '../../shared/map/PinMap';
 import { notifyJobsChanged } from '../../shared/usePolling';
 import { focusFirstInvalid, listOf } from '../../shared/formErrors';
 import { ui } from '../../shared/ui';
+import { durationText } from '../../shared/duration';
 
 const ZIP = /^\d{5}(-\d{4})?$/;
 // A ZIP typed at the end of the address ("... Austin, TX 78701") is picked up automatically.
@@ -109,7 +110,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     job?.category === 'other' ? (job.acceptable_skills[0]?.id ?? null) : null,
   );
   const [addingType, setAddingType] = useState(false);
-  const aiEnabled = useAiEnabled();
+  const aiEnabled = useAiEnabled('intake');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState('');
   const [description, setDescription] = useState(job?.description ?? '');
@@ -708,9 +709,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
       >
         <summary className="cursor-pointer text-sm font-semibold">
           Set automatically: about{' '}
-          {Number(minutes) >= 60
-            ? `${+(Number(minutes) / 60).toFixed(1)} h`
-            : `${minutes} min`}
+          {durationText(Number(minutes) || 0)}
           ,{' '}
           {skillIds.length === 0
             ? 'no skill chosen'
@@ -733,6 +732,9 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
               onChange={(e) => setDuration(e.target.value)}
               disabled={locked}
             />
+            {Number(minutes) >= 60 && (
+              <span className={ui.muted}>That is {durationText(Number(minutes))}.</span>
+            )}
             {fieldError('estimated_duration_minutes')}
           </label>
           <SkillPicker

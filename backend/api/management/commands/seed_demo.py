@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db.models import Q
 from django.test import override_settings
 from django.utils import timezone
 
@@ -36,10 +37,16 @@ CENTRAL = ZoneInfo("America/Chicago")
 ORG_NAME = "Brightline Service Co."
 OTHER_ORG_NAME = "Northwind Repairs (other organization)"
 
+# Kinds of work this organization added itself (custom skills, ADR-035 and ADR-037).
+POOL = "Pool maintenance"
+SOLAR = "Solar panel installation"
+CUSTOM_SKILLS = [POOL, SOLAR]
+
 # (email, full name, role, skills)
 STAFF = [
     ("head@demo.example", "Priya Nair", "head_dispatcher", None),
     ("dispatcher@demo.example", "Alex Morgan", "dispatcher", None),
+    ("jordan@demo.example", "Jordan Lee", "dispatcher", None),
     (
         "dana@demo.example",
         "Dana Reyes",
@@ -59,6 +66,30 @@ STAFF = [
         "technician",
         ["Heating & Air Conditioning", "Electricians", "Appliances and Repair"],
     ),
+    # The other trades, so every kind of work has someone who can do it. Two technicians
+    # carry a kind of work this organization added itself (a custom skill).
+    (
+        "kofi@demo.example",
+        "Kofi Mensah",
+        "technician",
+        ["Plumbers", "Contractors & Handymen"],
+    ),
+    (
+        "lena@demo.example",
+        "Lena Park",
+        "technician",
+        ["Locksmiths", "Contractors & Handymen"],
+    ),
+    (
+        "ravi@demo.example",
+        "Ravi Patel",
+        "technician",
+        ["Painters", "Contractors & Handymen"],
+    ),
+    ("sofia@demo.example", "Sofia Alvarez", "technician", ["Home Cleaning", POOL]),
+    ("ben@demo.example", "Ben Okoro", "technician", ["Roofing", SOLAR]),
+    # Nobody here does Movers: the piano job stays in the queue and shows why.
+    ("grace@demo.example", "Grace Adu", "technician", ["Tree Services", "Landscaping"]),
 ]
 
 # Paths a job walks through. "assigned" needs a technician; the others may carry ":reason".
@@ -472,6 +503,38 @@ PLANNING_JOBS = [
     (3, "Replace GFCI outlets", "Wilshire Rentals", "electrical", "31 Wilshire Blvd", "78722", 0, 0, "low", True, None),
 ]  # fmt: skip
 
+# A week of varied work, so the dashboard, the week strip, the technician loads and the
+# time display all have something to show. Durations are deliberately uneven (25 minutes,
+# 1 h 25 min, 2 h 30 min ...). Jobs in the past are finished or failed, for the history.
+# day offset, title, customer, category, address, zip, start hour, window hours, minutes,
+# urgent, technician key, path, custom skill (None = the category's skills), complexity
+EXTRA_JOBS = [
+    (-3, "Unclog kitchen drain", "Pearl Street Cafe", "plumbing", "300 Pearl St", "78703", 9, 2, 45, False, "kofi", COMPLETED, None, "minor"),
+    (-3, "Re-key front door", "Maple Court", "locksmith", "88 Maple Ct", "78704", 10, 2, 30, False, "lena", COMPLETED, None, "major"),
+    (-3, "Paint two bedrooms", "Singh Residence", "painting", "19 Bluff Rd", "78731", 8, 3, 330, False, "ravi", COMPLETED, None, "major"),
+    (-2, "Weekly pool service", "Hillcrest Club", "other", "5 Hillcrest Dr", "78746", 9, 2, 55, False, "sofia", COMPLETED, POOL, "major"),
+    (-2, "Deep clean after renovation", "Oakmont Lofts", "cleaning", "902 Oakmont Ave", "78702", 8, 3, 205, False, "sofia", COMPLETED, None, "major"),
+    (-2, "Fix leaking tap", "Delgado Home", "plumbing", "41 Spruce St", "78705", 13, 2, 40, False, "kofi", ASSIGNED + ["ongoing", "failed:Wrong part, customer to reorder"], None, "minor"),
+    (-1, "Replace damaged shingles", "Riverside Duplex", "roofing", "77 River Rd", "78741", 8, 3, 150, False, "ben", COMPLETED, None, "major"),
+    (0, "Install 6-panel solar array", "Greenfield School", "other", "1 Greenfield Way", "78745", 8, 4, 270, False, "ben", ONGOING, SOLAR, "major"),
+    (0, "Lockout, front door", "Walker Residence", "locksmith", "63 Walker St", "78704", 0, 0, 25, True, "lena", ASSIGNED, None, "major"),
+    (0, "Burst pipe under sink", "Corner Deli", "plumbing", "12 Corner St", "78701", 0, 0, 85, True, None, UNASSIGNED, None, "major"),
+    (0, "Fix wobbly fence gate", "Ames Residence", "handyman", "27 Ames Ln", "78722", 11, 3, 50, False, "kofi", ASSIGNED, None, "major"),
+    (0, "Pool pump not priming", "Lakeside HOA", "other", "400 Lakeside Dr", "78734", 13, 3, 90, False, "sofia", ASSIGNED, POOL, "major"),
+    (1, "Replace outdoor light (small job)", "Nguyen Residence", "electrical", "9 Bell Ave", "78703", 14, 3, 35, False, None, UNASSIGNED, None, "minor"),
+    (1, "Paint front door and trim", "Osei Residence", "painting", "15 Osei Ct", "78702", 9, 4, 150, False, "ravi", ASSIGNED, None, "major"),
+    (2, "Clean 3-bedroom flat", "Parker Flats", "cleaning", "200 Parker St", "78701", 9, 3, 145, False, None, UNASSIGNED, None, "major"),
+    (3, "Roof leak inspection", "Mill Creek Church", "roofing", "3 Mill Creek Rd", "78744", 9, 3, 75, False, None, UNASSIGNED, None, "major"),
+    (3, "Monthly pool service", "Hillcrest Club", "other", "5 Hillcrest Dr", "78746", 10, 2, 60, False, None, UNASSIGNED, POOL, "major"),
+    (3, "Water heater swap", "Brennan Residence", "plumbing", "58 Brennan St", "78703", 8, 3, 180, False, "kofi", ASSIGNED, None, "major"),
+    (4, "Solar site survey", "Greenfield School", "other", "1 Greenfield Way", "78745", 9, 3, 95, False, None, UNASSIGNED, SOLAR, "major"),
+    (4, "Re-key 12 office locks", "Capitol Tower", "locksmith", "1 Capitol Sq", "78701", 8, 4, 205, False, None, UNASSIGNED, None, "major"),
+    (5, "Move a piano", "Ellis Residence", "movers", "30 Ellis Ave", "78704", 10, 3, 120, False, None, UNASSIGNED, None, "major"),
+    (5, "Trim two oak trees", "Barton Hills HOA", "tree_service", "1700 Barton Hills Dr", "78704", 8, 4, 240, False, None, UNASSIGNED, None, "major"),
+    (6, "Lawn and hedge tidy", "Westlake Homes", "landscaping", "820 Westlake Dr", "78746", 9, 4, 110, False, None, UNASSIGNED, None, "major"),
+    (6, "Fix squeaky doors (several)", "Ivy House", "handyman", "6 Ivy Ln", "78702", 13, 3, 65, False, None, UNASSIGNED, None, "major"),
+]  # fmt: skip
+
 BULK_TITLES = [
     ("Service call", "hvac"), ("Wiring inspection", "electrical"), ("Appliance repair", "appliance"),
     ("Filter replacement", "hvac"), ("Fuse box check", "electrical"), ("Stove igniter", "appliance"),
@@ -523,6 +586,7 @@ class Command(BaseCommand):
             org, users = self._create_organization()
             self._create_jobs(org, users)
             self._create_planning_jobs(org, users)
+            self._create_week(org, users)
             if options["bulk"]:
                 self._create_bulk(org, users, options["bulk"])
             self._create_other_organization()
@@ -565,6 +629,8 @@ class Command(BaseCommand):
             max_jobs_per_tech_per_day=2,  # low on purpose: a plan then shows the limit at work
         )  # fmt: skip
         users = {}
+        for name in CUSTOM_SKILLS:
+            Skill.objects.get_or_create(organization=org, name=name)
         for email, name, role, skill_names in STAFF:
             user = CustomUser.objects.create_user(
                 email=email,
@@ -579,7 +645,11 @@ class Command(BaseCommand):
                     user=user, organization=org, phone="512-555-0100",
                     shift_start=datetime.time(8), shift_end=datetime.time(17),
                 )  # fmt: skip
-                profile.skills.set(Skill.objects.filter(name__in=skill_names))
+                profile.skills.set(
+                    Skill.objects.filter(name__in=skill_names).filter(
+                        Q(organization__isnull=True) | Q(organization=org)
+                    )
+                )
         return org, users
 
     def _create_jobs(self, org, users):
@@ -647,6 +717,36 @@ class Command(BaseCommand):
                 slot_is_fixed=not anytime, priority=priority,
                 estimated_duration_minutes=60 if anytime else hours * 60,
             )  # fmt: skip
+
+    def _create_week(self, org, users):
+        """EXTRA_JOBS: every trade, custom kinds of work, minor jobs, uneven durations."""
+        today = timezone.now().astimezone(CENTRAL).date()
+        for (
+            offset, title, customer, category, address, zip_code, hour, hours, minutes,
+            urgent, tech, path, custom, complexity,
+        ) in EXTRA_JOBS:  # fmt: skip
+            day = today + datetime.timedelta(days=offset)
+            if custom:
+                skills = [Skill.objects.get(organization=org, name=custom)]
+            else:
+                skills = svc.default_skills_for(category, complexity)
+            fields = {
+                "title": title, "customer_name": customer, "category": category,
+                "address": address, "postal_code": zip_code, "is_urgent": urgent,
+                "scheduled_date": day, "estimated_duration_minutes": minutes,
+                "complexity": complexity,
+            }  # fmt: skip
+            if not urgent:
+                start = datetime.datetime.combine(
+                    day, datetime.time(hour), tzinfo=CENTRAL
+                )
+                fields.update(
+                    slot_start=start, slot_end=start + datetime.timedelta(hours=hours)
+                )
+            job = svc.create_job(
+                organization=org, actor=users["dispatcher"], skills=skills, **fields
+            )
+            self._walk(job, path, users, tech)
 
     def _walk(self, job, path, users, tech_key):
         for step in path:

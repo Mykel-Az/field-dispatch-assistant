@@ -69,3 +69,19 @@ testable and explainable. The rule has to keep the second without losing the fir
   the adapter is tested against recorded response shapes with an injected fetch. The first
   real call is part of the manual pre-demo check; if it fails, the user sees the manual
   form or the template wording and nothing else changes.
+
+## Update (same day): any provider, and switches in the app
+- **Not tied to Gemini.** `AI_ASSISTANT_CLASS` takes a short name or any dotted path:
+  `gemini` (`GEMINI_API_KEY`, `GEMINI_MODEL`) or `openai` (`ai.openai_compat`), which speaks
+  the OpenAI chat-completions protocol and so reaches OpenAI, Groq, OpenRouter, Together,
+  Mistral, DeepSeek, Anthropic's compatibility endpoint and local servers (Ollama, LM Studio,
+  vLLM). Set `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` (and `AI_JSON_MODE=false` for a server
+  that rejects a JSON reply format). Changing provider or model is a setting, not a code change.
+  Example for Groq: `AI_ASSISTANT_CLASS=openai AI_BASE_URL=https://api.groq.com/openai/v1
+  AI_API_KEY=... AI_MODEL=<a model Groq lists>`.
+- **Switches in the app.** Organization settings has two checkboxes, "Suggest job details" and
+  "Explain the plan" (Migration 0018, both default on). They only matter when the server's
+  `AI_ENABLED` is on; with it off the section says so. `/api/ai/status/` now returns
+  `enabled`, `intake` and `explain`, and the server enforces the switches, not only the buttons.
+- Minutes in AI and plan wording follow the same rule as the screens: under an hour in
+  minutes, from an hour up in hours and minutes ("1 h 25 min").

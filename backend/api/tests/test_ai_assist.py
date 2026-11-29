@@ -132,11 +132,19 @@ def test_switched_off_is_a_503(dispatcher_a, fake, settings):
     settings.AI_ENABLED = False
     assert ask(dispatcher_a).status_code == 503
     assert fake.calls == []
-    assert client_for(dispatcher_a).get("/api/ai/status/").json() == {"enabled": False}
+    assert client_for(dispatcher_a).get("/api/ai/status/").json() == {
+        "enabled": False,
+        "intake": False,
+        "explain": False,
+    }
 
 
 def test_status_says_on_when_enabled(dispatcher_a):
-    assert client_for(dispatcher_a).get("/api/ai/status/").json() == {"enabled": True}
+    assert client_for(dispatcher_a).get("/api/ai/status/").json() == {
+        "enabled": True,
+        "intake": True,
+        "explain": True,
+    }
 
 
 def test_a_blank_or_huge_description_is_a_400(dispatcher_a, fake):
@@ -332,3 +340,50 @@ def test_another_organizations_job_is_a_404(head_b, org_a, tech, fake):
 
 def test_job_and_technician_must_come_together(dispatcher_a, fake):
     assert explain(dispatcher_a, job_id=1).status_code == 400
+
+
+# ---- the organization's own switches ----------------------------------------------
+def test_status_follows_the_organizations_switches(dispatcher_a, org_a):
+    org_a.ai_intake_enabled = False
+    org_a.save()
+    got = client_for(dispatcher_a).get("/api/ai/status/").json()
+    assert got == {"enabled": True, "intake": False, "explain": True}
+
+
+def test_intake_off_for_the_organization_is_a_503_and_no_call(
+    dispatcher_a, org_a, fake
+):
+    org_a.ai_intake_enabled = False
+    org_a.save()
+    assert ask(dispatcher_a).status_code == 503
+    assert fake.calls == []
+
+
+def test_explanations_off_for_the_organization_give_the_template(
+    dispatcher_a, org_a, tech, fake
+):
+    planned(org_a, tech, dispatcher_a)
+    org_a.ai_explain_enabled = False
+    org_a.save()
+    data = explain(dispatcher_a).json()
+    assert data["source"] == "template" and fake.calls == []
+
+
+def test_one_switch_does_not_turn_off_the_other(dispatcher_a, org_a, tech, fake):
+    planned(org_a, tech, dispatcher_a)
+    org_a.ai_explain_enabled = False
+    org_a.save()
+    assert ask(dispatcher_a).status_code == 200
+
+
+def test_the_switches_are_saved_through_the_organization_settings(head_a, org_a):
+    api = client_for(head_a)
+    current = api.get("/api/organization/").json()
+    saved = api.patch(
+        "/api/organization/",
+        {"version": current["version"], "ai_intake_enabled": False},
+        format="json",
+    )
+    assert saved.status_code == 200
+    assert saved.json()["ai_intake_enabled"] is False
+    assert saved.json()["ai_explain_enabled"] is True

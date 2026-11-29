@@ -16,6 +16,7 @@ import { ui } from '../../shared/ui';
 import AssignPanel from '../components/AssignPanel';
 import JobForm from '../components/JobForm';
 import LocationPanel from '../components/LocationPanel';
+import { durationText } from '../../shared/duration';
 
 const FINISHED = new Set(['completed', 'failed', 'canceled']);
 
@@ -217,7 +218,7 @@ export default function JobPage() {
                   </Fact>
                   <Fact label="Time window">
                     {formatWhen(job)}
-                    <div className="text-sm text-ink-muted">About {job.estimated_duration_minutes} min</div>
+                    <div className="text-sm text-ink-muted">About {durationText(job.estimated_duration_minutes)}</div>
                   </Fact>
                   <Fact label="Technician">{job.technician?.full_name ?? 'Not assigned'}</Fact>
                   <Fact label="Skills that can do it">

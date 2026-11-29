@@ -136,3 +136,121 @@ def test_possessives_and_month_names_are_fine():
 )
 def test_empty_long_and_markup_texts_are_refused(bad):
     assert check_grounded(bad, FACTS)
+
+
+# ---- any OpenAI-compatible provider ----------------------------------------
+def compat(body, seen=None, **kw):
+    from ai.openai_compat import OpenAICompatibleAssistant
+
+    def fetch(url, data):
+        if seen is not None:
+            seen.append((url, json.loads(data)))
+        return body
+
+    kw.setdefault("base_url", "https://llm.example/v1/")
+    kw.setdefault("model", "m")
+    kw.setdefault("api_key", "k")
+    return OpenAICompatibleAssistant(fetch=fetch, **kw)
+
+
+def chat(text):
+    return json.dumps({"choices": [{"message": {"content": text}}]})
+
+
+def test_openai_style_request_shape():
+    seen = []
+    compat(chat("{}"), seen).generate(system="S", prompt="P", json_mode=True)
+    url, body = seen[0]
+    assert url == "https://llm.example/v1/chat/completions"
+    assert body["model"] == "m"
+    assert body["messages"] == [
+        {"role": "system", "content": "S"},
+        {"role": "user", "content": "P"},
+    ]
+    assert body["response_format"] == {"type": "json_object"}
+
+
+def test_text_mode_and_the_json_switch_send_no_format():
+    seen = []
+    compat(chat("hi"), seen).generate(system="S", prompt="P")
+    compat(chat("hi"), seen, json_mode=False).generate(
+        system="S", prompt="P", json_mode=True
+    )
+    assert all("response_format" not in body for _, body in seen)
+
+
+def test_the_reply_text_is_returned():
+    assert compat(chat("hello")).generate(system="S", prompt="P") == "hello"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<html>",
+        "{}",
+        '{"choices": []}',
+        chat("  "),
+        '{"choices":[{"message":{"content":null}}]}',
+    ],
+)
+def test_odd_answers_are_ai_errors(body):
+    with pytest.raises(AIError):
+        compat(body).generate(system="S", prompt="P")
+
+
+@pytest.mark.parametrize(
+    "kw", [{"base_url": ""}, {"model": ""}, {"base_url": "file:///etc/passwd"}]
+)
+def test_missing_or_unsafe_settings_never_call_out(kw):
+    called = []
+    from ai.openai_compat import OpenAICompatibleAssistant
+
+    values = {"base_url": "https://x/v1", "model": "m", **kw}
+    assistant = OpenAICompatibleAssistant(fetch=lambda *a: called.append(1), **values)
+    with pytest.raises(AIError):
+        assistant.generate(system="S", prompt="P")
+    assert called == []
+
+
+def test_the_key_goes_in_a_header_not_the_url(monkeypatch):
+    import urllib.request
+
+    from ai.openai_compat import OpenAICompatibleAssistant
+
+    seen = {}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return chat("ok").encode()
+
+    def fake_open(request, timeout):
+        seen["url"], seen["auth"] = (
+            request.full_url,
+            request.get_header("Authorization"),
+        )
+        return Reply()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    OpenAICompatibleAssistant("https://x/v1", "secret", "m").generate(
+        system="S", prompt="P"
+    )
+    assert "secret" not in seen["url"] and seen["auth"] == "Bearer secret"
+
+
+def test_the_provider_can_be_chosen_by_name(settings):
+    from ai.gemini import GeminiAssistant
+    from ai.openai_compat import OpenAICompatibleAssistant
+    from api.services import ai_assist
+
+    settings.AI_ASSISTANT_CLASS = "openai"
+    assert isinstance(ai_assist.get_assistant(), OpenAICompatibleAssistant)
+    settings.AI_ASSISTANT_CLASS = "gemini"
+    assert isinstance(ai_assist.get_assistant(), GeminiAssistant)
+    settings.AI_ASSISTANT_CLASS = "ai.fake.FakeAssistant"
+    assert ai_assist.get_assistant().__class__.__name__ == "FakeAssistant"

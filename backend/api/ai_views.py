@@ -27,7 +27,11 @@ class AIRejected(APIException):
 
 
 class AIStatusSerializer(serializers.Serializer):
-    enabled = serializers.BooleanField()
+    enabled = serializers.BooleanField()  # the server has AI switched on at all
+    intake = (
+        serializers.BooleanField()
+    )  # ...and this organization allows job suggestions
+    explain = serializers.BooleanField()  # ...and explanations
 
 
 class AIStatusView(APIView):
@@ -37,7 +41,14 @@ class AIStatusView(APIView):
 
     @extend_schema(responses=AIStatusSerializer)
     def get(self, request):
-        return Response({"enabled": bool(settings.AI_ENABLED)})
+        org, on = request.user.organization, bool(settings.AI_ENABLED)
+        return Response(
+            {
+                "enabled": on,
+                "intake": on and org.ai_intake_enabled,
+                "explain": on and org.ai_explain_enabled,
+            }
+        )
 
 
 class JobSuggestInputSerializer(serializers.Serializer):
@@ -65,7 +76,7 @@ class JobSuggestView(APIView):
     def post(self, request):
         body = JobSuggestInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        if not settings.AI_ENABLED:
+        if not (settings.AI_ENABLED and request.user.organization.ai_intake_enabled):
             raise AIFailed("AI assist is switched off.")
         try:
             suggestion = ai_assist.suggest_job(

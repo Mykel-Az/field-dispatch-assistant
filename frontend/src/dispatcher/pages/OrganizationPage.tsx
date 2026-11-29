@@ -5,6 +5,7 @@ import { ApiError } from '../../shared/api/http';
 import { US_TIMEZONES, type Organization } from '../../shared/api/models';
 import { setOrgTimezone } from '../../shared/jobTime';
 import { ui } from '../../shared/ui';
+import { useAiStatus } from '../components/useAiEnabled';
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '');
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -13,7 +14,8 @@ export default function OrganizationPage() {
   const { user, refreshUser } = useAuth();
   const canEdit = user?.role === 'head_dispatcher';
   const [org, setOrg] = useState<Organization | null>(null);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', lat: '', lng: '', work_start: '', work_end: '', timezone: 'America/Chicago', max_jobs: '3', strategy: 'balanced' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', lat: '', lng: '', work_start: '', work_end: '', timezone: 'America/Chicago', max_jobs: '3', strategy: 'balanced', ai_intake: true, ai_explain: true });
+  const ai = useAiStatus();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -25,6 +27,7 @@ export default function OrganizationPage() {
       lat: o.lat === null ? '' : String(o.lat), lng: o.lng === null ? '' : String(o.lng),
       work_start: hhmm(o.work_start), work_end: hhmm(o.work_end), timezone: o.timezone,
       max_jobs: String(o.max_jobs_per_tech_per_day), strategy: o.scoring_strategy,
+      ai_intake: o.ai_intake_enabled, ai_explain: o.ai_explain_enabled,
     });
   }
 
@@ -52,6 +55,8 @@ export default function OrganizationPage() {
         timezone: form.timezone,
         max_jobs_per_tech_per_day: Number(form.max_jobs),
         scoring_strategy: form.strategy as Organization['scoring_strategy'],
+        ai_intake_enabled: form.ai_intake,
+        ai_explain_enabled: form.ai_explain,
       });
       apply(saved);
       setOrgTimezone(saved.timezone); // every screen redraws its times on the new clock
@@ -77,7 +82,7 @@ export default function OrganizationPage() {
 
   if (!org) return <p className={ui.centerNote}>{errors._ || 'Loading…'}</p>;
 
-  const f = (k: keyof typeof form, label: string, type = 'text', extra: object = {}) => (
+  const f = (k: Exclude<keyof typeof form, 'ai_intake' | 'ai_explain'>, label: string, type = 'text', extra: object = {}) => (
     <label className={ui.label}>
       {label}
       <input className={ui.input} type={type} value={form[k]} disabled={!canEdit} onChange={(e) => setForm({ ...form, [k]: e.target.value })} {...extra} />
@@ -155,6 +160,37 @@ export default function OrganizationPage() {
           </select>
           {errors.scoring_strategy && <span className={ui.error}>{errors.scoring_strategy}</span>}
         </label>
+        <h2 className={ui.h2}>AI assist</h2>
+        {ai?.enabled ? (
+          <>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.ai_intake}
+                disabled={!canEdit}
+                onChange={(e) => setForm({ ...form, ai_intake: e.target.checked })}
+              />
+              <span>
+                <strong>Suggest job details</strong> from the problem description on the new-job form.
+                You always check and save it yourself.
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.ai_explain}
+                disabled={!canEdit}
+                onChange={(e) => setForm({ ...form, ai_explain: e.target.checked })}
+              />
+              <span>
+                <strong>Explain the plan</strong> in plain words (the day summary). With this off the
+                standard wording is used. The planner decides either way.
+              </span>
+            </label>
+          </>
+        ) : (
+          <p className={ui.muted}>AI assist is not switched on for this server, so there is nothing to set here.</p>
+        )}
         {errors._ && <p role="alert" className={ui.error}>{errors._}</p>}
         {message && <p role="status">{message}</p>}
         {canEdit ? <button className={ui.btn} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button> : <p className={ui.muted}>Only a head dispatcher can edit these settings.</p>}

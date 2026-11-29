@@ -127,3 +127,15 @@ def test_the_assignment_keeps_the_reasons_the_others_were_rejected():
     plan = plan_for([JOB], techs)
     codes = [r.code for r in plan.assignments[0].explanation.reasons]
     assert "unavailable" in codes
+
+
+def test_minutes_become_hours_from_an_hour_up():
+    from dispatch_engine.explanations import minutes_text
+
+    assert minutes_text(0) == "0 min"
+    assert minutes_text(45) == "45 min"
+    assert minutes_text(59.6) == "1 h"
+    assert minutes_text(60) == "1 h"
+    assert minutes_text(85) == "1 h 25 min"
+    assert minutes_text(150) == "2 h 30 min"
+    assert minutes_text(1440) == "24 h"

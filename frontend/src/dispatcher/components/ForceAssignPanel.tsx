@@ -5,6 +5,7 @@ import type { JobDetail } from '../../shared/api/models';
 import { splitLocal } from '../../shared/jobTime';
 import { ui } from '../../shared/ui';
 import { notifyJobsChanged } from '../../shared/usePolling';
+import { durationText } from '../../shared/duration';
 
 interface Props {
   job: JobDetail;
@@ -89,8 +90,8 @@ export default function ForceAssignPanel({ job, technicianId, technicianName, on
             {technicianName} would arrive at{' '}
             <strong>{splitLocal(preview.estimated_arrival).time}</strong>
             {late
-              ? `, ${Math.ceil(-preview.slack_minutes)} min after the deadline.`
-              : `, with ${Math.floor(preview.slack_minutes)} min to spare.`}
+              ? `, ${durationText(Math.ceil(-preview.slack_minutes))} after the deadline.`
+              : `, with ${durationText(Math.floor(preview.slack_minutes))} to spare.`}
           </p>
           {bumped.length > 0 ? (
             <div className="mt-2">

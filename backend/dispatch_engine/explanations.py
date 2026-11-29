@@ -23,6 +23,15 @@ from .types import (
 
 
 # ---- structured reasons -----------------------------------------------------
+def minutes_text(minutes: float) -> str:
+    """45 -> "45 min", 60 -> "1 h", 85 -> "1 h 25 min": hours once it is an hour or more."""
+    whole = round(minutes)
+    hours, rest = divmod(whole, 60)
+    if hours == 0:
+        return f"{whole} min"
+    return f"{hours} h" if rest == 0 else f"{hours} h {rest} min"
+
+
 def explain_assignment(
     job: JobView,
     chosen: Scored,
@@ -162,13 +171,17 @@ def forced_sentence(explanation: Explanation, job_label: str, tech_label: str) -
     breach = _first(explanation, ReasonCode.SLA_BREACH)
     at_risk = _first(explanation, ReasonCode.SLA_AT_RISK)
     if breach:
-        timing = f"will arrive {breach['late_minutes']} min after the deadline"
+        timing = (
+            f"will arrive {minutes_text(breach['late_minutes'])} after the deadline"
+        )
     elif at_risk:
-        timing = f"will arrive with only {at_risk['slack_minutes']} min to spare"
+        timing = (
+            f"will arrive with only {minutes_text(at_risk['slack_minutes'])} to spare"
+        )
     else:
-        timing = f"will arrive with {forced['slack_minutes']} min to spare"
+        timing = f"will arrive with {minutes_text(forced['slack_minutes'])} to spare"
     parts = [
-        f"“{job_label}” was given to {tech_label} by a dispatcher: {forced['travel_minutes']} min away, {timing}."
+        f"“{job_label}” was given to {tech_label} by a dispatcher: {minutes_text(forced['travel_minutes'])} away, {timing}."
     ]
     n = int(forced["bumped_count"])
     if n:
@@ -210,14 +223,18 @@ def assignment_sentence(
     breach = _first(why, ReasonCode.SLA_BREACH)
     at_risk = _first(why, ReasonCode.SLA_AT_RISK)
     if breach:
-        timing = f"would arrive {breach['late_minutes']} min after the deadline"
+        timing = (
+            f"would arrive {minutes_text(breach['late_minutes'])} after the deadline"
+        )
     elif at_risk:
-        timing = f"would arrive with only {at_risk['slack_minutes']} min to spare"
+        timing = (
+            f"would arrive with only {minutes_text(at_risk['slack_minutes'])} to spare"
+        )
     else:
-        timing = f"would arrive with {chosen['slack_minutes']} min to spare"
+        timing = f"would arrive with {minutes_text(chosen['slack_minutes'])} to spare"
 
     parts = [
-        f"{label} was chosen for “{job.label}”: {chosen['travel_minutes']} min away, {timing}."
+        f"{label} was chosen for “{job.label}”: {minutes_text(chosen['travel_minutes'])} away, {timing}."
     ]
     if int(chosen["candidates"]) > 1:
         parts.append(
@@ -233,7 +250,7 @@ def assignment_sentence(
             else f"stop {order['stop']} of {order['stops']}"
         )
         parts.append(
-            f"It is {where} of this run, {order['drive_minutes']} min from the previous point."
+            f"It is {where} of this run, {minutes_text(order['drive_minutes'])} from the previous point."
         )
         if order["reordered"]:
             parts.append("The run was reordered to cut driving time.")
@@ -260,9 +277,7 @@ def why_not(reason: Reason, label: str) -> str:
     if reason.code == ReasonCode.DAILY_LIMIT:
         return f"{label} has reached the daily limit of {facts['limit']} jobs"
     if reason.code == ReasonCode.AFTER_CLOSING:
-        return (
-            f"{label} would arrive {facts['minutes_after_closing']:g} min after closing"
-        )
+        return f"{label} would arrive {minutes_text(facts['minutes_after_closing'])} after closing"
     return f"{label}: {reason.code}"
 
 

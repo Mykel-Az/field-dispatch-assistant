@@ -1257,8 +1257,14 @@ components:
       properties:
         enabled:
           type: boolean
+        intake:
+          type: boolean
+        explain:
+          type: boolean
       required:
       - enabled
+      - explain
+      - intake
     AvailableSlot:
       type: object
       properties:
@@ -2159,6 +2165,10 @@ components:
           type: integer
           maximum: 10
           minimum: 1
+        ai_intake_enabled:
+          type: boolean
+        ai_explain_enabled:
+          type: boolean
         is_configured:
           type: boolean
           readOnly: true
@@ -2372,6 +2382,10 @@ components:
           type: integer
           maximum: 10
           minimum: 1
+        ai_intake_enabled:
+          type: boolean
+        ai_explain_enabled:
+          type: boolean
         is_configured:
           type: boolean
           readOnly: true

@@ -25,6 +25,9 @@ service plus one static site; the static site proxies `/api/*` to the backend
 | `NUM_PROXIES` | `1` (confirm with the S1-1e spike) |
 | `GEOCODER_CLASS` | `geocoding.nominatim.CachedNominatimGeocoder` |
 | `NOMINATIM_USER_AGENT` | `FieldDispatch/1.0 (your-email)`, required by the Nominatim usage policy |
+| `AI_ENABLED` | unset (off). `true` turns AI assist on (ADR-039); the app works fully without it |
+| `AI_ASSISTANT_CLASS` | `gemini` (with `GEMINI_API_KEY`) or `openai` (with `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`: OpenAI, Groq, OpenRouter, Ollama, ...) |
+| `ROAD_PROVIDER_URL` | unset (straight-line distance). An OSRM-compatible server turns real road distances on (ADR-040) |
 | `SECURE_SSL_REDIRECT` | unset (on). Set `false` only to switch the redirect off if it misbehaves |
 
 ## Check it after a deploy

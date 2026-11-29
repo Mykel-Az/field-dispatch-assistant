@@ -12,7 +12,7 @@ vi.mock('../../shared/api/client', () => api);
 let root: Root;
 let host: HTMLElement;
 beforeEach(() => {
-  api.fetchAiStatus.mockReset().mockResolvedValue({ enabled: true });
+  api.fetchAiStatus.mockReset().mockResolvedValue({ enabled: true, intake: true, explain: true });
   api.explainDay.mockReset();
   host = document.createElement('div');
   document.body.append(host);
@@ -30,7 +30,7 @@ const button = () => host.querySelector('button');
 
 describe('ExplainDay', () => {
   it('shows nothing when AI assist is off', async () => {
-    api.fetchAiStatus.mockResolvedValue({ enabled: false });
+    api.fetchAiStatus.mockResolvedValue({ enabled: false, intake: false, explain: false });
     await show();
     expect(host.innerHTML).toBe('');
   });

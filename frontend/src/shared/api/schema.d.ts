@@ -738,6 +738,8 @@ export interface components {
     schemas: {
         AIStatus: {
             enabled: boolean;
+            intake: boolean;
+            explain: boolean;
         };
         AvailableSlot: {
             /** Format: date */
@@ -1070,6 +1072,8 @@ export interface components {
             work_end?: string | null;
             scoring_strategy?: components["schemas"]["ScoringStrategyEnum"];
             max_jobs_per_tech_per_day?: number;
+            ai_intake_enabled?: boolean;
+            ai_explain_enabled?: boolean;
             readonly is_configured: boolean;
             version: number;
         };
@@ -1166,6 +1170,8 @@ export interface components {
             work_end?: string | null;
             scoring_strategy?: components["schemas"]["ScoringStrategyEnum"];
             max_jobs_per_tech_per_day?: number;
+            ai_intake_enabled?: boolean;
+            ai_explain_enabled?: boolean;
             readonly is_configured?: boolean;
             version?: number;
         };

@@ -1,4 +1,5 @@
 import type { Dashboard } from '../../shared/api/models';
+import { durationText } from '../../shared/duration';
 
 export interface Tile {
   key: string;
@@ -43,12 +44,7 @@ export function loadWidths(minutes: number[]): number[] {
 }
 
 /** 135 -> "2 h 15 min", 60 -> "1 h", 45 -> "45 min", 0 -> "0 min". */
-export function hoursText(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  return m === 0 ? `${h} h` : `${h} h ${m} min`;
-}
+export const hoursText = durationText;
 
 /** "2026-11-02" plus 6 days is "2026-11-08" (calendar days; no clock or zone involved). */
 export function addDays(date: string, days: number): string {

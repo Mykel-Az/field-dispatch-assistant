@@ -24,7 +24,7 @@ from django.utils.module_loading import import_string
 from ai.base import AIError
 from ai.check import check_grounded
 from ai.prompts import EXPLAIN_SYSTEM, INTAKE_SYSTEM
-from dispatch_engine.explanations import why_not
+from dispatch_engine.explanations import minutes_text, why_not
 from dispatch_engine.types import Reason, ReasonCode
 
 from ..models import Job, JobCategory, JobPriority, JobStatus
@@ -53,9 +53,16 @@ class NotInPlan(Exception):
     """The job has no technician, so there is no plan decision to explain."""
 
 
+PROVIDERS = {
+    "gemini": "ai.gemini.GeminiAssistant",
+    "openai": "ai.openai_compat.OpenAICompatibleAssistant",  # OpenAI, Groq, Ollama, ...
+}
+
+
 def get_assistant():
-    """The provider named in settings.AI_ASSISTANT_CLASS (a dotted path)."""
-    return import_string(settings.AI_ASSISTANT_CLASS)()
+    """The provider in settings.AI_ASSISTANT_CLASS: a short name above, or any dotted path."""
+    name = settings.AI_ASSISTANT_CLASS
+    return import_string(PROVIDERS.get(name, name))()
 
 
 # ---- allowance ------------------------------------------------------------------
@@ -124,6 +131,8 @@ def parse_suggestion(raw: str) -> dict:
 
 
 def suggest_job(*, organization, description: str) -> dict:
+    if not organization.ai_intake_enabled:
+        raise AIUnavailable()
     system = INTAKE_SYSTEM.replace(
         "CATEGORIES_HERE", " | ".join(f'"{c}"' for c in sorted(CATEGORIES))
     )
@@ -159,6 +168,7 @@ def _day_facts(organization, plan_date: date) -> dict:
                     "job": job.title,
                     "technician": _name(job.technician),
                     "minutes_late": round(-slack),
+                    "late_by": minutes_text(-slack),
                 }
             )
     return {
@@ -184,9 +194,7 @@ def _day_template(facts: dict) -> str:
     late = facts["late_jobs"]
     if not late:
         return text + " No job is expected to be late."
-    parts = [
-        f"{x['job']} with {x['technician']}, {x['minutes_late']} min late" for x in late
-    ]
+    parts = [f"{x['job']} with {x['technician']}, {x['late_by']} late" for x in late]
     return (
         text + f" {_plural(len(late), 'job')} expected late: " + "; ".join(parts) + "."
     )
@@ -258,7 +266,7 @@ def explain_plan(
         facts = _day_facts(organization, plan_date)
         template = _day_template(facts)
         question = "Summarize the day's plan for the dispatcher."
-    if not settings.AI_ENABLED:
+    if not (settings.AI_ENABLED and organization.ai_explain_enabled):
         return {"text": template, "source": "template"}
 
     facts_text = json.dumps(facts, sort_keys=True)

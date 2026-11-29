@@ -1,4 +1,5 @@
 import type { PlanMetrics } from '../../shared/api/models';
+import { durationText } from '../../shared/duration';
 
 export type Winner = 'planner' | 'baseline' | 'same';
 
@@ -25,7 +26,7 @@ export const MEASURES: Measure[] = [
     label: 'Minutes late',
     hint: 'added up over all jobs',
     value: (m) => m.late_minutes,
-    format: (n) => `${Math.round(n)} min`,
+    format: (n) => durationText(n),
   },
   {
     key: 'miles',

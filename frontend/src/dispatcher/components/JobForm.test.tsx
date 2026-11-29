@@ -39,7 +39,7 @@ let root: Root;
 let host: HTMLElement;
 beforeEach(() => {
   api.createJob.mockReset().mockResolvedValue({ id: 9, version: 1 });
-  api.fetchAiStatus.mockReset().mockResolvedValue({ enabled: false });
+  api.fetchAiStatus.mockReset().mockResolvedValue({ enabled: false, intake: false, explain: false });
   api.updateJob.mockReset().mockResolvedValue({ id: 9, version: 2 });
   api.pinJob.mockReset();
   api.lookupAddress.mockReset().mockResolvedValue({ status: 'ok', lat: 30.2, lng: -97.7, label: '1 Main St' });
