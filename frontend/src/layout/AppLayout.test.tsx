@@ -189,7 +189,7 @@ describe('AppLayout account menu', () => {
     expect(host.querySelector('[role="menu"]')).toBeNull();
     await act(async () => accountMenu().click());
     const menu = host.querySelector('[role="menu"]')!.textContent ?? '';
-    for (const part of ['Alex Morgan', 'Dispatcher', 'Brightline', 'Settings', 'Sign out']) {
+    for (const part of ['Alex Morgan', 'Dispatcher', 'Brightline', 'Settings', 'Change password', 'Sign out']) {
       expect(menu).toContain(part);
     }
   });
@@ -254,6 +254,7 @@ describe('AppLayout for a technician', () => {
     await act(async () => accountMenu().click());
     const menu = host.querySelector('[role="menu"]')!.textContent ?? '';
     expect(menu).toContain('Sign out');
+    expect(menu).toContain('Change password');
     expect(menu).not.toContain('Settings');
   });
 });

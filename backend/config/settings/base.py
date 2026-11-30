@@ -166,14 +166,10 @@ STATIC_URL = "static/"
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# No email is sent: password resets are done by a head dispatcher (ADR-046).
 MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
+    "default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"},
 }
-
-# replace above with
-# EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 AUTH_USER_MODEL = "api.CustomUser"
 

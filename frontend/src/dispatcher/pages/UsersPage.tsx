@@ -17,6 +17,7 @@ import {
 import Dialog from '../../shared/components/Dialog';
 import { ui } from '../../shared/ui';
 import { ROLE_LABEL, type Role, type User } from '../../shared/api/models';
+import ResetPasswordDialog from '../components/ResetPasswordDialog';
 import TeamMemberForm from '../components/TeamMemberForm';
 
 export default function UsersPage() {
@@ -28,6 +29,7 @@ export default function UsersPage() {
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [adding, setAdding] = useState(false);
+  const [resetting, setResetting] = useState<User | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -79,6 +81,8 @@ export default function UsersPage() {
         </Dialog>
       )}
 
+      {resetting && <ResetPasswordDialog target={resetting} onClose={() => setResetting(null)} />}
+
       <div className={ui.row}>
         <label className={ui.label}>
           Role
@@ -119,6 +123,9 @@ export default function UsersPage() {
                 <StackedCell label="Role">{ROLE_LABEL[u.role]}</StackedCell>
                 <StackedCell label="Status">{u.is_active ? 'Active' : 'Deactivated'}</StackedCell>
                 <StackedCell actions>
+                  {u.id !== me?.id && u.is_active && (
+                    <button className={ui.btnSmall} onClick={() => setResetting(u)}>Reset password</button>
+                  )}
                   {u.id !== me?.id && (
                     <button className={ui.btnSmall} onClick={() => toggle(u)}>{u.is_active ? 'Deactivate' : 'Reactivate'}</button>
                   )}

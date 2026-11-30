@@ -1,6 +1,7 @@
 import { createBrowserRouter, Outlet } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { HomeRedirect, PublicOnly, RequireAuth, RequireRole } from './auth/guards';
+import ChangePasswordPage from './auth/pages/ChangePasswordPage';
 import LoginPage from './auth/pages/LoginPage';
 import RegisterPage from './auth/pages/RegisterPage';
 import DashboardPage from './dispatcher/pages/DashboardPage';
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
       { element: <RequireAuth />, children: [
         { path: '/', element: <HomeRedirect /> },
         { element: <AppLayout />, children: [
+          { path: '/account/password', element: <ChangePasswordPage /> },
           { element: <RequireRole roles={['head_dispatcher', 'dispatcher']} />, children: [
             { path: '/dashboard', element: <DashboardPage /> },
             { path: '/jobs', element: <JobsPage /> },

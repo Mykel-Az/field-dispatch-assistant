@@ -86,6 +86,14 @@ export default function UserMenu({ name, role, org, settingsTo, onSignOut }: Pro
               Settings
             </Link>
           )}
+          <Link
+            role="menuitem"
+            to="/account/password"
+            className={`${ui.btnSmall} text-center`}
+            onClick={() => setOpen(false)}
+          >
+            Change password
+          </Link>
           <button type="button" role="menuitem" className={ui.btnSmall} onClick={onSignOut}>
             Sign out
           </button>

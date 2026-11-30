@@ -56,3 +56,6 @@ pip install pre-commit && pre-commit install   # ruff check + format run before 
 
 CI (`.github/workflows/ci.yml`) also runs `collectstatic` and `check --deploy`
 against the production settings, so a broken deploy configuration fails the PR.
+
+
+Forgotten passwords: a head dispatcher resets anyone's password on the Team page. If the only head dispatcher forgot theirs, run `python manage.py changepassword their@email` in the deploy shell.

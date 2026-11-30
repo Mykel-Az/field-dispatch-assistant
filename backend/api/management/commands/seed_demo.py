@@ -44,6 +44,7 @@ CUSTOM_SKILLS = [POOL, SOLAR]
 
 # (email, full name, role, skills)
 STAFF = [
+    # head@other.example is the other organization, so it shows up in the org switcher. The others are
     ("head@demo.example", "Priya Nair", "head_dispatcher", None),
     ("dispatcher@demo.example", "Alex Morgan", "dispatcher", None),
     ("jordan@demo.example", "Jordan Lee", "dispatcher", None),
