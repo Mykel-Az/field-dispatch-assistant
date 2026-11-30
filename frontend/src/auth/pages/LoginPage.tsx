@@ -44,7 +44,10 @@ export default function LoginPage() {
         {error && <p role="alert" className={ui.error}>{error}</p>}
         <button className={ui.btn} disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
-      <p className="mt-4 text-sm">
+      <p className={`${ui.muted} mt-4`}>
+        Forgot your password? Ask your head dispatcher to reset it for you.
+      </p>
+      <p className="mt-2 text-sm">
         New company? <Link className="text-brand hover:underline" to="/register">Create an organization</Link>
       </p>
     </main>

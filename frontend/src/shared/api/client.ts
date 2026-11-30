@@ -36,8 +36,13 @@ export const login = (email: string, password: string) =>
   post<User>('/auth/login/', { email, password });
 export const register = (input: RegisterInput) => post<User>('/auth/register/', input);
 export const logout = () => post<void>('/auth/logout/');
+export const changePassword = (current_password: string, new_password: string) =>
+  post<void>('/auth/change-password/', { current_password, new_password });
 
 // --- users (head dispatcher only) ---
+/** Sets another user's password; their open sessions end. */
+export const setUserPassword = (id: number, new_password: string) =>
+  post<void>(`/users/${id}/set-password/`, { new_password });
 export interface UserFilters {
   role?: string;
   is_active?: string;
