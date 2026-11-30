@@ -16,7 +16,6 @@ forbidden_modules =
     api
     geocoding
     roads
-    ai
     config
     django
     rest_framework

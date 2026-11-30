@@ -1,6 +1,6 @@
 # ADR-039: AI assist is suggestion-only and outside the decision path
 
-Date: 2026-11-29 · Status: Accepted · Builds on [ADR-019](019-engine-never-sees-customer-details.md)
+Date: 2026-11-29 · Status: Superseded by [ADR-045](045-ai-assist-removed.md) · Builds on [ADR-019](019-engine-never-sees-customer-details.md)
 
 ## Context
 The product exists to help dispatchers decide faster and better. Two places have a

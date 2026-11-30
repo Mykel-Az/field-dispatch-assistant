@@ -207,7 +207,6 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     setAddingType(false);
   }
 
- 
   function pickCustom(skill: Skill) {
     setCategory('other');
     setCustomSkillId(skill.id);
@@ -462,7 +461,6 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
           />
           {fieldError('description')}
         </label>
-        
         {editing && (
           <label className={ui.label}>
             Title

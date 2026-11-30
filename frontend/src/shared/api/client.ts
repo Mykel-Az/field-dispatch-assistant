@@ -164,7 +164,6 @@ export const fetchMapJobs = (filters: JobFilterValues = NO_FILTERS) => {
   return get<{ results: MapPin[]; truncated: boolean }>(`/map/jobs/${qs ? `?${qs}` : ''}`);
 };
 
-
 // --- Notifications (ADR-043): what technicians did in the field, for dispatchers ---
 export type Notifications = components['schemas']['Notifications'];
 export type NotificationGroup = components['schemas']['NotificationGroup'];

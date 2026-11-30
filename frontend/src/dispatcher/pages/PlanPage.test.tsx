@@ -11,9 +11,6 @@ import PlanPage from './PlanPage';
 
 const api = vi.hoisted(() => ({
   fetchSchedule: vi.fn(),
-  fetchAiStatus: vi.fn(),
-  suggestJob: vi.fn(),
-  explainDay: vi.fn(),
   generateSchedule: vi.fn(),
   fetchTechnicians: vi.fn(),
   fetchJobs: vi.fn(),
@@ -36,7 +33,6 @@ let root: Root;
 let host: HTMLElement;
 beforeEach(() => {
   api.fetchSchedule.mockReset().mockResolvedValue(nothing);
-  api.fetchAiStatus.mockReset().mockResolvedValue({ enabled: false, intake: false, explain: false });
   api.generateSchedule.mockReset();
   api.fetchTechnicians.mockReset().mockResolvedValue([]);
   api.fetchJobs.mockReset().mockResolvedValue({ results: [], next: null });

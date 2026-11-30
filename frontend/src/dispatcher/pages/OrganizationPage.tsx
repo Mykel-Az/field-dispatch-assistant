@@ -226,37 +226,6 @@ export default function OrganizationPage() {
           </select>
           {errors.scoring_strategy && <span className={ui.error}>{errors.scoring_strategy}</span>}
         </label>
-        <h2 className={ui.h2}>AI assist</h2>
-        {ai?.enabled ? (
-          <>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={form.ai_intake}
-                disabled={!canEdit}
-                onChange={(e) => setForm({ ...form, ai_intake: e.target.checked })}
-              />
-              <span>
-                <strong>Suggest job details</strong> from the problem description on the new-job form.
-                You always check and save it yourself.
-              </span>
-            </label>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={form.ai_explain}
-                disabled={!canEdit}
-                onChange={(e) => setForm({ ...form, ai_explain: e.target.checked })}
-              />
-              <span>
-                <strong>Explain the plan</strong> in plain words (the day summary). With this off the
-                standard wording is used. The planner decides either way.
-              </span>
-            </label>
-          </>
-        ) : (
-          <p className={ui.muted}>AI assist is not switched on for this server, so there is nothing to set here.</p>
-        )}
         {errors._ && <p role="alert" className={ui.error}>{errors._}</p>}
         {message && <p role="status">{message}</p>}
         {canEdit ? <button className={ui.btn} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button> : <p className={ui.muted}>Only a head dispatcher can edit these settings.</p>}

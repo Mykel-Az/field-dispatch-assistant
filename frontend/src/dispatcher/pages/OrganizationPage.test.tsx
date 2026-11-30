@@ -8,7 +8,7 @@ import OrganizationPage from './OrganizationPage';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const api = vi.hoisted(() => ({ fetchOrganization: vi.fn(), updateOrganization: vi.fn(), fetchAiStatus: vi.fn(), lookupAddress: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchOrganization: vi.fn(), updateOrganization: vi.fn(), lookupAddress: vi.fn() }));
 vi.mock('../../shared/api/client', () => api);
 vi.mock('../components/OfficeSpotDialog', () => ({
   default: ({ onUse }: { onUse: (s: { lat: number; lng: number }) => void }) => (
@@ -32,7 +32,6 @@ beforeEach(() => {
   auth.role = 'head_dispatcher';
   api.fetchOrganization.mockReset().mockResolvedValue(org);
   api.updateOrganization.mockReset().mockResolvedValue({ ...org, version: 5 });
-  api.fetchAiStatus.mockReset().mockResolvedValue({ enabled: true, intake: true, explain: true });
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);

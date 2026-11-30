@@ -309,8 +309,8 @@ CI (`.github/workflows/ci.yml`) runs the same on every push and pull request,
 backend against Postgres 16.
 
 ### Current size (collected, Sprint 3, after metrics)
-Backend 1027 tests (including 8 that need Postgres or saved Nominatim responses),
-frontend 312. Per-file counts: `pytest --collect-only -q`.
+Backend 939 tests (including 8 that need Postgres or saved Nominatim responses),
+frontend 303. Per-file counts: `pytest --collect-only -q`.
 
 ### Quality bar (as followed in Sprint 2)
 - Every change ships with tests; a bug fix starts with a test that fails.
@@ -476,9 +476,11 @@ How its output was verified:
 - Customer data is not sent to any AI tool, and the engine takes no names, phones or
   addresses (ADR-019).
 
-**AI features inside the product:** built as an optional plug-in (ADR-039), off unless
-`AI_ENABLED=true`. Two uses, both outside the decision path: suggested job fields from a
-description, and a day summary or "why not technician X?" answer worded by the model. The
-engine alone decides. Model text is used only if every number and name in it is in the
-facts; otherwise the template wording is shown, and the screen says which wrote it. The
-tests use a fake provider; the live Gemini call was not exercised in development.
+**AI features inside the product:** cut before submission (ADR-045). They were built as an
+optional plug-in and never worked against a live provider in testing, so they were removed
+rather than shipped half-working. The engine alone decides; no AI is in the product.
+
+**Cut for time (future work):** AI-suggested job fields from a description; AI-worded plan
+summaries and "why not technician X?"; road-shaped lines on the maps (distances and times
+can already use a road service, the drawn lines are straight); planner fine-tuning beyond
+the seeded benchmark (ADR-041); a shared (database) geocoder cache.
