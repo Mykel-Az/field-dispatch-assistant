@@ -1,7 +1,6 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from .ai_views import AIStatusView, JobSuggestView, ScheduleExplainView
 from .notification_views import NotificationsReadView, NotificationsView
 from .views import (
     ChangePasswordView,
@@ -81,8 +80,5 @@ urlpatterns = [
         NotificationsReadView.as_view(),
         name="notifications-read",
     ),
-    path("ai/status/", AIStatusView.as_view(), name="ai-status"),
-    path("jobs/suggest/", JobSuggestView.as_view(), name="job-suggest"),
-    path("schedule/explain/", ScheduleExplainView.as_view(), name="schedule-explain"),
     path("", include(router.urls)),
 ]

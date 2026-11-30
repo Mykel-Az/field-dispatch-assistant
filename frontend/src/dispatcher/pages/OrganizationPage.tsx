@@ -6,7 +6,6 @@ import { US_TIMEZONES, type Organization } from '../../shared/api/models';
 import { setOrgTimezone } from '../../shared/jobTime';
 import { ui } from '../../shared/ui';
 import OfficeSpotDialog from '../components/OfficeSpotDialog';
-import { useAiStatus } from '../components/useAiEnabled';
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '');
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -15,8 +14,7 @@ export default function OrganizationPage() {
   const { user, refreshUser } = useAuth();
   const canEdit = user?.role === 'head_dispatcher';
   const [org, setOrg] = useState<Organization | null>(null);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', lat: '', lng: '', work_start: '', work_end: '', timezone: 'America/Chicago', max_jobs: '3', strategy: 'balanced', ai_intake: true, ai_explain: true });
-  const ai = useAiStatus();
+  const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', lat: '', lng: '', work_start: '', work_end: '', timezone: 'America/Chicago', max_jobs: '3', strategy: 'balanced' });
   // Where the address search stands: not asked since the address changed, found, or not found.
   const [place, setPlace] = useState<{ state: 'saved' | 'unchecked' | 'found' | 'missing'; label?: string }>({ state: 'saved' });
   const [mapOpen, setMapOpen] = useState(false);
@@ -32,7 +30,6 @@ export default function OrganizationPage() {
       lat: o.lat === null ? '' : String(o.lat), lng: o.lng === null ? '' : String(o.lng),
       work_start: hhmm(o.work_start), work_end: hhmm(o.work_end), timezone: o.timezone,
       max_jobs: String(o.max_jobs_per_tech_per_day), strategy: o.scoring_strategy,
-      ai_intake: o.ai_intake_enabled, ai_explain: o.ai_explain_enabled,
     });
     setPlace({ state: 'saved' });
   }
@@ -89,8 +86,6 @@ export default function OrganizationPage() {
         timezone: form.timezone,
         max_jobs_per_tech_per_day: Number(form.max_jobs),
         scoring_strategy: form.strategy as Organization['scoring_strategy'],
-        ai_intake_enabled: form.ai_intake,
-        ai_explain_enabled: form.ai_explain,
       });
       apply(saved);
       setOrgTimezone(saved.timezone); // every screen redraws its times on the new clock
@@ -116,7 +111,7 @@ export default function OrganizationPage() {
 
   if (!org) return <p className={ui.centerNote}>{errors._ || 'Loading…'}</p>;
 
-  const f = (k: Exclude<keyof typeof form, 'ai_intake' | 'ai_explain'>, label: string, type = 'text', extra: object = {}) => (
+  const f = (k: keyof typeof form, label: string, type = 'text', extra: object = {}) => (
     <label className={ui.label}>
       {label}
       <input className={ui.input} type={type} value={form[k]} disabled={!canEdit} onChange={(e) => setForm({ ...form, [k]: e.target.value })} {...extra} />

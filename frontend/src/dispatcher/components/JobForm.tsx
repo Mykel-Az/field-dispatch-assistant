@@ -6,7 +6,6 @@ import {
   fetchSkills,
   lookupAddress,
   pinJob,
-  suggestJob,
   updateJob,
   type AddressCheck,
   type Skill,
@@ -14,7 +13,6 @@ import {
 import { ApiError } from '../../shared/api/http';
 import NewWorkType from './NewWorkType';
 import SkillPicker from './SkillPicker';
-import { useAiEnabled } from './useAiEnabled';
 import { withSkill } from './withSkill';
 import {
   CATEGORY_DEFAULT_MINUTES,
@@ -110,9 +108,6 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     job?.category === 'other' ? (job.acceptable_skills[0]?.id ?? null) : null,
   );
   const [addingType, setAddingType] = useState(false);
-  const aiEnabled = useAiEnabled('intake');
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiNote, setAiNote] = useState('');
   const [description, setDescription] = useState(job?.description ?? '');
   const [address, setAddress] = useState(job?.address ?? '');
   const [postalCode, setPostalCode] = useState(job?.postal_code ?? '');
@@ -212,27 +207,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     setAddingType(false);
   }
 
-  // Fills the type, urgency, priority and time from the description. Never saves; the dispatcher checks it.
-  async function suggest() {
-    setAiBusy(true);
-    setAiNote('');
-    try {
-      const s = await suggestJob(description);
-      if (s.category !== 'other') pickTrade(s.category as JobCategory);
-      if (s.is_urgent !== undefined) setUrgent(s.is_urgent);
-      if (s.priority) setPriority(s.priority as JobPriority);
-      if (s.estimated_duration_minutes) setDuration(String(s.estimated_duration_minutes));
-      setAiNote('Suggested by AI. Check each field before saving.');
-    } catch (e) {
-      // The server says why (no key, wrong model, allowance used up) so a failure can be fixed.
-      setAiNote(
-        e instanceof ApiError && e.message ? e.message : 'No suggestion this time. Fill the form in by hand.',
-      );
-    } finally {
-      setAiBusy(false);
-    }
-  }
-
+ 
   function pickCustom(skill: Skill) {
     setCategory('other');
     setCustomSkillId(skill.id);
@@ -487,23 +462,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
           />
           {fieldError('description')}
         </label>
-        {aiEnabled && !editing && (
-          <div>
-            <button
-              type="button"
-              className={ui.btnSmall}
-              onClick={() => void suggest()}
-              disabled={aiBusy || !description.trim()}
-            >
-              {aiBusy ? 'Thinking…' : 'Suggest the details from the problem'}
-            </button>
-            {aiNote && (
-              <p className={ui.muted} role="status">
-                {aiNote}
-              </p>
-            )}
-          </div>
-        )}
+        
         {editing && (
           <label className={ui.label}>
             Title

@@ -60,9 +60,6 @@ export interface Organization {
   scoring_strategy: 'balanced' | 'nearest';
   /** Most jobs the planner gives one technician in a day (urgent jobs may go over). 1-10. */
   max_jobs_per_tech_per_day: number;
-  /** AI assist switches (ADR-039); they also need the server's AI to be on. */
-  ai_intake_enabled: boolean;
-  ai_explain_enabled: boolean;
   is_configured: boolean;
   version: number;
 }

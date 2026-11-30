@@ -111,7 +111,6 @@ REST_FRAMEWORK = {
         "login": "10/min",
         # address lookups hit an outside service: keep one user from flooding it
         "geocode": "30/min",
-        "ai": "10/min",
     },
     # How many reverse proxies sit in front of Django. Wrong values let a client
     # spoof its IP via X-Forwarded-For and dodge throttling. Set from the S1-1e spike.
@@ -202,8 +201,3 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "WARNING"},
     "loggers": PLANNER_LOGGERS,
 }
-
-# AI assist (ADR-039). Off unless AI_ENABLED=true and a key is set; the app works without it.
-AI_ENABLED = os.getenv("AI_ENABLED", "false").lower() == "true"
-AI_ASSISTANT_CLASS = os.getenv("AI_ASSISTANT_CLASS", "ai.gemini.GeminiAssistant")
-AI_MONTHLY_CAP_PER_ORG = int(os.getenv("AI_MONTHLY_CAP_PER_ORG", "200"))

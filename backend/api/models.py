@@ -107,14 +107,6 @@ class Organization(AddressMixin, models.Model):
         default=3, validators=[MinValueValidator(1), MaxValueValidator(10)]
     )
 
-    # AI assist switches (ADR-039). Both also need the server-wide AI_ENABLED to be on.
-    ai_intake_enabled = models.BooleanField(
-        default=True
-    )  # suggest job fields from a description
-    ai_explain_enabled = models.BooleanField(
-        default=True
-    )  # day summary, "why not technician X?"
-
     version = models.PositiveIntegerField(default=1)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

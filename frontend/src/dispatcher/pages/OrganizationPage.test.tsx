@@ -23,7 +23,7 @@ vi.mock('../../auth/useAuth', () => ({
 const org: Organization = {
   id: 1, name: 'Acme', email: 'a@b.co', phone: '', address: '1 Main St', lat: 30.2, lng: -97.7,
   geocode_status: 'ok', timezone: 'America/Chicago', work_start: '08:00:00', work_end: '17:00:00',
-  scoring_strategy: 'balanced', max_jobs_per_tech_per_day: 3, ai_intake_enabled: true, ai_explain_enabled: true, is_configured: true, version: 4,
+  scoring_strategy: 'balanced', max_jobs_per_tech_per_day: 3, is_configured: true, version: 4,
 };
 
 let root: Root;
@@ -132,37 +132,6 @@ describe('OrganizationPage time zone rule', () => {
   });
 });
 
-
-describe('OrganizationPage AI switches', () => {
-  const box = (label: string) =>
-    [...host.querySelectorAll('label')]
-      .find((l) => l.textContent?.includes(label))!
-      .querySelector('input') as HTMLInputElement;
-
-  it('shows both switches and saves a change', async () => {
-    await mount();
-    expect(box('Suggest job details').checked).toBe(true);
-    await act(async () => box('Suggest job details').click());
-    await save();
-    expect(api.updateOrganization).toHaveBeenCalledWith(
-      expect.objectContaining({ ai_intake_enabled: false, ai_explain_enabled: true }),
-    );
-  });
-
-  it('says so, and shows no switches, when the server has AI off', async () => {
-    api.fetchAiStatus.mockResolvedValue({ enabled: false, intake: false, explain: false });
-    await mount();
-    expect(host.textContent).toContain('not switched on for this server');
-    expect(host.textContent).not.toContain('Suggest job details');
-  });
-
-  it('is read-only for a dispatcher', async () => {
-    auth.role = 'dispatcher';
-    await mount();
-    expect(box('Explain the plan').disabled).toBe(true);
-    auth.role = 'head_dispatcher';
-  });
-});
 
 describe('OrganizationPage location', () => {
   const button = (text: string) =>

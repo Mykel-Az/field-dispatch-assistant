@@ -33,3 +33,19 @@ Same seed, same table, so any planner change is judged by a before and after tab
   and real addresses the generator does not model, so they stay open items; a tuning change
   needs a before and after on this table and on the real days.
 - Synthetic data: it measures the algorithm, not the business.
+
+
+## 40 Seeded Days per Scenario (Sums over Days)
+
+| scenario | who | late | min late | miles | spread | unplaced | placed |
+|---|---|---|---|---|---|---|---|
+| normal week | planner | 23 | 1198 | 2646 | 87 | 6 | 474 |
+| | robin | 120 | 15581 | 2809 | 127 | 0 | 480 |
+| crowded day | planner | 101 | 4653 | 3681 | 59 | 46 | 674 |
+| | robin | 319 | 56871 | 4250 | 139 | 0 | 720 |
+| urgent jobs | planner | 38 | 1819 | 2552 | 91 | 10 | 470 |
+| | robin | 123 | 17083 | 2753 | 135 | 0 | 480 |
+| scarce skill | planner | 52 | 2750 | 2048 | 158 | 92 | 388 |
+| | robin | 185 | 48681 | 2784 | 280 | 0 | 480 |
+| far apart | planner | 54 | 3364 | 6851 | 58 | 30 | 330 |
+| | robin | 146 | 32132 | 8418 | 103 | 0 | 360 |

@@ -4,22 +4,6 @@ info:
   version: 1.0.0
   description: API documentation for the Field Dispatch Assistant project.
 paths:
-  /api/ai/status/:
-    get:
-      operationId: ai_status_retrieve
-      description: 'GET /ai/status/: lets the pages hide their AI buttons when the
-        feature is off.'
-      tags:
-      - ai
-      security:
-      - sessionAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AIStatus'
-          description: ''
   /api/auth/change-password/:
     post:
       operationId: auth_change_password_create
@@ -613,34 +597,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/JobDetail'
           description: ''
-  /api/jobs/suggest/:
-    post:
-      operationId: jobs_suggest_create
-      description: 'POST /jobs/suggest/: suggested form fields for a description.
-        Saves nothing.'
-      tags:
-      - jobs
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/JobSuggestInput'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/JobSuggestInput'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/JobSuggestInput'
-        required: true
-      security:
-      - sessionAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/JobSuggestion'
-          description: ''
   /api/map/jobs/:
     get:
       operationId: map_jobs_retrieve
@@ -793,36 +749,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScheduleResult'
-          description: ''
-  /api/schedule/explain/:
-    post:
-      operationId: schedule_explain_create
-      description: |-
-        POST /schedule/explain/: the day's summary, or "why not technician X for job Y?".
-
-        Always answers 200 with usable text: `source` says whether the AI or the template
-        wrote it. Changes nothing.
-      tags:
-      - schedule
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ExplainInput'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ExplainInput'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ExplainInput'
-      security:
-      - sessionAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExplainResult'
           description: ''
   /api/schedule/generate/:
     post:
@@ -1321,19 +1247,6 @@ paths:
           description: No response body
 components:
   schemas:
-    AIStatus:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-        intake:
-          type: boolean
-        explain:
-          type: boolean
-      required:
-      - enabled
-      - explain
-      - intake
     AvailableSlot:
       type: object
       properties:
@@ -1512,28 +1425,6 @@ components:
       - jobs
       - plan
       - plan_date
-    ExplainInput:
-      type: object
-      properties:
-        date:
-          type: string
-          format: date
-        job_id:
-          type: integer
-          minimum: 1
-        technician_id:
-          type: integer
-          minimum: 1
-    ExplainResult:
-      type: object
-      properties:
-        text:
-          type: string
-        source:
-          type: string
-      required:
-      - source
-      - text
     ForceAssignResult:
       type: object
       properties:
@@ -2046,32 +1937,6 @@ components:
         * `completed` - Completed
         * `incomplete` - Incomplete
         * `canceled` - Canceled
-    JobSuggestInput:
-      type: object
-      properties:
-        description:
-          type: string
-          maxLength: 2000
-      required:
-      - description
-    JobSuggestion:
-      type: object
-      properties:
-        category:
-          type: string
-        title:
-          type: string
-          maxLength: 100
-        is_urgent:
-          type: boolean
-        priority:
-          type: string
-        estimated_duration_minutes:
-          type: integer
-          maximum: 1440
-          minimum: 1
-      required:
-      - category
     JobTechnician:
       type: object
       properties:
@@ -2282,10 +2147,6 @@ components:
           type: integer
           maximum: 10
           minimum: 1
-        ai_intake_enabled:
-          type: boolean
-        ai_explain_enabled:
-          type: boolean
         is_configured:
           type: boolean
           readOnly: true
@@ -2499,10 +2360,6 @@ components:
           type: integer
           maximum: 10
           minimum: 1
-        ai_intake_enabled:
-          type: boolean
-        ai_explain_enabled:
-          type: boolean
         is_configured:
           type: boolean
           readOnly: true

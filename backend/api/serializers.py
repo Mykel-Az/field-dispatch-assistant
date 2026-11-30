@@ -267,8 +267,6 @@ class OrganizationSerializer(serializers.ModelSerializer):
             "work_end",
             "scoring_strategy",
             "max_jobs_per_tech_per_day",
-            "ai_intake_enabled",
-            "ai_explain_enabled",
             "is_configured",
             "version",
         ]
