@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from .notification_views import NotificationsReadView, NotificationsView
+from .road_views import RoadRouteView
 from .views import (
     ChangePasswordView,
     DashboardView,
@@ -74,6 +75,7 @@ urlpatterns = [
         TechnicianIncompleteView.as_view(),
         name="technician-job-incomplete",
     ),
+    path("routes/road/", RoadRouteView.as_view(), name="road-route"),
     path("notifications/", NotificationsView.as_view(), name="notifications"),
     path(
         "notifications/read/",

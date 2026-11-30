@@ -39,6 +39,11 @@ export const logout = () => post<void>('/auth/logout/');
 export const changePassword = (current_password: string, new_password: string) =>
   post<void>('/auth/change-password/', { current_password, new_password });
 
+// --- roads on the map (ADR-048) ---
+/** The roads between these points as [lat, lng] pairs, or null to keep the straight line. */
+export const fetchRoadLine = async (points: [number, number][]) =>
+  (await post<{ line: [number, number][] | null }>('/routes/road/', { points })).line;
+
 // --- users (head dispatcher only) ---
 /** Sets another user's password; their open sessions end. */
 export const setUserPassword = (id: number, new_password: string) =>

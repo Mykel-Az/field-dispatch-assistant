@@ -724,6 +724,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/Organization'
           description: ''
+  /api/routes/road/:
+    post:
+      operationId: routes_road_create
+      tags:
+      - routes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoadRouteInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RoadRouteInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RoadRouteInput'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadRoute'
+          description: ''
   /api/schedule/:
     get:
       operationId: schedule_retrieve
@@ -2508,6 +2534,35 @@ components:
       - full_name
       - organization_name
       - password
+    RoadRoute:
+      type: object
+      properties:
+        line:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+          nullable: true
+      required:
+      - line
+    RoadRouteInput:
+      type: object
+      properties:
+        points:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+            maxItems: 2
+            minItems: 2
+          maxItems: 25
+          minItems: 2
+      required:
+      - points
     RoleEnum:
       enum:
       - head_dispatcher

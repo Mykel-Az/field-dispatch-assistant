@@ -20,8 +20,12 @@ The rule, step by step, for one technician:
      workstation on a fresh day), unless its window does not allow going first.
 Ties are broken by earlier deadline, then id (invariant 14).
 
-Safety net: the nearest-first order replaces the order ASSIGN produced only when it
-is no later in total and drives less. So sequencing can never make a day worse.
+Then a local search (ADR-047) tries reversing a stretch of the order and moving one
+stop elsewhere, keeping a change only when it is strictly less late in total, or equally
+late and drives less. It stops when no such change is left.
+
+Safety net: a new order replaces the one before it only when it is no later in total and
+drives less. So sequencing can never make a day worse.
 
 Standard library only; no customer data (ADR-019).
 """
@@ -31,6 +35,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import pairwise
 
 from .clock import Clock
 from .distance import DistanceProvider
@@ -169,6 +174,81 @@ def _nearest_first(
     return _simulate(order, tech, config, distance, now)
 
 
+# Beyond this many new stops for one technician the search is skipped: it tries about n^2
+# orders per pass, and a day this long is not a realistic day (the daily limit is at most 10).
+_LOCAL_SEARCH_MAX_STOPS = 12
+
+
+def _improve(
+    route: _Route,
+    tech: TechView,
+    config: OrgConfig,
+    distance: DistanceProvider,
+    now: datetime,
+) -> _Route:
+    """Reverse-a-stretch and move-one-stop search from `route` (ADR-047).
+
+    Deterministic: candidates are tried in a fixed order and the first strictly better
+    one is taken, so the same input always gives the same order (invariant 14). Strictly
+    better means less late in total, or equally late and less driving.
+    """
+    best = route
+    order = [s.job for s in route.stops]
+    n = len(order)
+    if n < 2 or n > _LOCAL_SEARCH_MAX_STOPS:
+        return route
+
+    def urgent_behind(jobs: list[JobView]) -> int:
+        """Pairs where an ordinary job is driven before an urgent one."""
+        return sum(
+            1
+            for i, a in enumerate(jobs)
+            for b in jobs[i + 1 :]
+            if b.is_urgent and not a.is_urgent
+        )
+
+    def runs_forward(candidate: _Route) -> bool:
+        """Each stop is reached no earlier than the one before it. The gap rules can time a
+        later stop earlier than an earlier one, which no technician can drive."""
+        times = [s.arrival for s in candidate.stops]
+        return all(a <= b for a, b in pairwise(times))
+
+    def worse_than(candidate: _Route, than: _Route) -> bool:
+        if not runs_forward(candidate):
+            return True
+        if urgent_behind([s.job for s in candidate.stops]) > urgent_behind(
+            [s.job for s in than.stops]
+        ):
+            return True  # an urgent job keeps its place at the front (rule 2)
+        return not (
+            candidate.late_minutes < than.late_minutes - _EPS
+            or (
+                candidate.late_minutes <= than.late_minutes + _EPS
+                and candidate.travel_total < than.travel_total - _EPS
+            )
+        )
+
+    improved = True
+    while improved:
+        improved = False
+        candidates: list[list[JobView]] = []
+        for i in range(n - 1):
+            for j in range(i + 1, n):
+                candidates.append(order[:i] + order[i : j + 1][::-1] + order[j + 1 :])
+        for i in range(n):
+            for j in range(n):
+                if i != j:
+                    moved = order[:i] + order[i + 1 :]
+                    moved.insert(j, order[i])
+                    candidates.append(moved)
+        for candidate in candidates:
+            trial = _simulate(candidate, tech, config, distance, now)
+            if not worse_than(trial, best):
+                best, order, improved = trial, candidate, True
+                break
+    return best
+
+
 def sequence_route(
     jobs: list[JobView],
     tech: TechView,
@@ -179,7 +259,7 @@ def sequence_route(
     """The order for one technician's new jobs, and whether it differs from `jobs`.
 
     `jobs` is in the order ASSIGN planned them. The nearest-first order is used only
-    when it is no later in total and drives less.
+    when it is no later in total and drives less, and a local search then improves it.
     """
     baseline = _simulate(jobs, tech, config, distance, now)
     if len(jobs) < 2:
@@ -189,9 +269,10 @@ def sequence_route(
         nearest.late_minutes <= baseline.late_minutes + _EPS
         and nearest.travel_total < baseline.travel_total - _EPS
     )
-    if not better:
-        return baseline, False
-    return nearest, [s.job.id for s in nearest.stops] != [j.id for j in jobs]
+    chosen = nearest if better else baseline
+    # The local search starts from whichever is better and only ever improves on it.
+    chosen = _improve(chosen, tech, config, distance, now)
+    return chosen, [s.job.id for s in chosen.stops] != [j.id for j in jobs]
 
 
 def sequence_plan(

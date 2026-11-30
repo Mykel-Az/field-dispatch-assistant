@@ -51,3 +51,4 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [044](044-geocoding-fallbacks-and-jobs-list.md) | Geocoding falls back to looser questions; Jobs list 20 per page with title search |
 | [045](045-ai-assist-removed.md) | AI assist removed before submission (supersedes 039) |
 | [046](046-change-and-forgot-password.md) | Change password screen and forgot-password by emailed link |
+| [047](047-planner-tuning-local-search.md) | Planner tuning: weights stay, local search improves the order (-9.9% minutes late) |

@@ -100,3 +100,38 @@ class RoadDistanceProvider:
             self.fallbacks += 1
             return self._fallback.travel_minutes(a, b)
         return road / self._speed_mph * 60  # already on roads: no ROAD_FACTOR
+
+
+# ---- the drawn route (ADR-048) -----------------------------------------------------
+MAX_ROUTE_POINTS = 25
+
+
+def route_geometry(
+    base_url: str,
+    points: list[tuple[float, float]],
+    *,
+    timeout: float = 4.0,
+    fetch: Fetch | None = None,
+) -> list[tuple[float, float]]:
+    """The roads from point to point, as (lat, lng) pairs to draw.
+
+    One request for the whole run, in the order given. Raises on any trouble (server
+    down, no route, odd answer): the caller keeps the straight line.
+    """
+    if not base_url.startswith(("http://", "https://")):
+        raise ValueError("base_url must start with http:// or https://")
+    if not 2 <= len(points) <= MAX_ROUTE_POINTS:
+        raise ValueError(f"a route needs 2 to {MAX_ROUTE_POINTS} points")
+    coords = ";".join(f"{lng},{lat}" for lat, lng in points)
+    url = (
+        f"{base_url.rstrip('/')}/route/v1/driving/{coords}"
+        "?overview=simplified&geometries=geojson"
+    )
+    data = json.loads((fetch or _http_get)(url, timeout))
+    if data.get("code") != "Ok":
+        raise ValueError("no route")
+    line = data["routes"][0]["geometry"]["coordinates"]
+    out = [(float(lat), float(lng)) for lng, lat in line]
+    if len(out) < 2:
+        raise ValueError("empty route")
+    return out

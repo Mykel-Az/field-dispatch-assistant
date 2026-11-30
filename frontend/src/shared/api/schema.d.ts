@@ -422,6 +422,22 @@ export interface paths {
         patch: operations["organization_partial_update"];
         trace?: never;
     };
+    "/api/routes/road/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["routes_road_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/schedule/": {
         parameters: {
             query?: never;
@@ -1224,6 +1240,12 @@ export interface components {
             full_name: string;
             password: string;
         };
+        RoadRoute: {
+            line: number[][] | null;
+        };
+        RoadRouteInput: {
+            points: number[][];
+        };
         /**
          * @description * `head_dispatcher` - Head Dispatcher
          *     * `dispatcher` - Dispatcher
@@ -1995,6 +2017,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Organization"];
+                };
+            };
+        };
+    };
+    routes_road_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoadRouteInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["RoadRouteInput"];
+                "multipart/form-data": components["schemas"]["RoadRouteInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadRoute"];
                 };
             };
         };
