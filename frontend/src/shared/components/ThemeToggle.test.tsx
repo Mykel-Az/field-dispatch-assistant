@@ -27,12 +27,13 @@ describe('ThemeToggle', () => {
     await act(async () => root.render(<ThemeToggle />));
     const button = host.querySelector('button')!;
     expect(button.getAttribute('aria-pressed')).toBe('false');
-    expect(button.textContent).toBe('Dark mode: off');
+    expect(button.getAttribute('aria-label')).toBe('Dark mode');
+    expect(button.title).toBe('Switch to night');
 
     await act(async () => button.click());
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.textContent).toBe('Dark mode: on');
+    expect(button.title).toBe('Switch to day');
 
     await act(async () => button.click());
     expect(document.documentElement.dataset.theme).toBe('light');

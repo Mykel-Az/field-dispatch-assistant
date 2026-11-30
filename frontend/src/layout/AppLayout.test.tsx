@@ -167,13 +167,29 @@ describe('AppLayout drawer', () => {
 const accountMenu = () => host.querySelector<HTMLButtonElement>('button[aria-label="Account menu"]')!;
 const bell = () => host.querySelector<HTMLButtonElement>('button[aria-label^="Notifications"]');
 
+describe('AppLayout header controls', () => {
+  it('puts the day/night switch beside the bell, for dispatchers and technicians', async () => {
+    await mount();
+    expect(host.querySelector('header button[aria-label="Dark mode"]')).not.toBeNull();
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    await act(async () => accountMenu().click());
+    expect(host.querySelector('[role="menu"] button[aria-label="Dark mode"]')).toBeNull();
+  });
+
+  it('hides the menu button on large screens', async () => {
+    await mount();
+    const open = host.querySelector('button[aria-label="Open menu"]')!;
+    expect(open.className).toContain('lg:hidden');
+  });
+});
+
 describe('AppLayout account menu', () => {
-  it('holds who you are, Settings, the theme switch and Sign out', async () => {
+  it('holds who you are, Settings and Sign out', async () => {
     await mount();
     expect(host.querySelector('[role="menu"]')).toBeNull();
     await act(async () => accountMenu().click());
     const menu = host.querySelector('[role="menu"]')!.textContent ?? '';
-    for (const part of ['Alex Morgan', 'Dispatcher', 'Brightline', 'Settings', 'Dark mode', 'Sign out']) {
+    for (const part of ['Alex Morgan', 'Dispatcher', 'Brightline', 'Settings', 'Sign out']) {
       expect(menu).toContain(part);
     }
   });
@@ -232,6 +248,7 @@ describe('AppLayout for a technician', () => {
     await mount('/tech');
     expect(menuButton()).toBeNull();
     expect(bell()).toBeNull();
+    expect(host.querySelector('header button[aria-label="Dark mode"]')).not.toBeNull();
     expect(host.querySelector('aside')).toBeNull();
     expect(host.querySelector('header')!.textContent).toContain('Brightline');
     await act(async () => accountMenu().click());

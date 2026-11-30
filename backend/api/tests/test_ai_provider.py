@@ -254,3 +254,61 @@ def test_the_provider_can_be_chosen_by_name(settings):
     assert isinstance(ai_assist.get_assistant(), GeminiAssistant)
     settings.AI_ASSISTANT_CLASS = "ai.fake.FakeAssistant"
     assert ai_assist.get_assistant().__class__.__name__ == "FakeAssistant"
+
+
+# ---- diagnosing a provider that "does not work" ---------------------------------
+def test_gemini_25_gets_room_to_answer_and_no_thinking():
+    body = GeminiAssistant(api_key="k", model="gemini-2.5-flash").build_body(
+        "s", "p", True
+    )
+    config = body["generationConfig"]
+    assert config["thinkingConfig"] == {"thinkingBudget": 0}
+    assert (
+        config["maxOutputTokens"] >= 1024
+    )  # thinking tokens no longer cut the JSON off
+
+
+def test_other_gemini_models_are_not_sent_a_thinking_setting():
+    body = GeminiAssistant(api_key="k", model="gemini-2.0-flash").build_body(
+        "s", "p", False
+    )
+    assert "thinkingConfig" not in body["generationConfig"]
+
+
+def test_the_providers_own_message_is_in_the_error():
+    import io
+    import urllib.error
+
+    from ai.base import http_error_reason
+
+    error = urllib.error.HTTPError(
+        "u", 400, "Bad", {}, io.BytesIO(b'{"error": {"message": "API key not valid."}}')
+    )
+    reason = http_error_reason(error)
+    assert reason.startswith("provider answered 400")
+    assert "API key not valid." in reason
+    unreadable = urllib.error.HTTPError("u", 503, "x", {}, None)
+    assert http_error_reason(unreadable) == "provider answered 503"
+    long = urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO(b"x" * 5000))
+    assert len(http_error_reason(long)) < 260
+
+
+def test_ai_check_reports_the_provider_error(settings, monkeypatch, capsys):
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    from api.services import ai_assist
+
+    settings.AI_ENABLED = False
+    with pytest.raises(CommandError, match="AI_ENABLED"):
+        call_command("ai_check")
+    settings.AI_ENABLED = True
+    monkeypatch.setattr(ai_assist, "get_assistant", lambda: FakeAssistant(fail=True))
+    with pytest.raises(CommandError, match="fake provider failure"):
+        call_command("ai_check")
+    monkeypatch.setattr(ai_assist, "get_assistant", lambda: FakeAssistant(reply="nope"))
+    with pytest.raises(CommandError, match="not usable"):
+        call_command("ai_check")
+    monkeypatch.setattr(ai_assist, "get_assistant", lambda: FakeAssistant())
+    call_command("ai_check")
+    assert "OK: the provider works." in capsys.readouterr().out

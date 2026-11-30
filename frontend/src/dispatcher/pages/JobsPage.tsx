@@ -15,7 +15,7 @@ import { isJobStatus, JOB_STATUSES, STATUS_META } from '../../shared/status';
 import { FROM_JOBS } from '../../shared/useBack';
 import { ui } from '../../shared/ui';
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 20; // matches the server's JobPagination
 
 function LocationFlag() {
   return (

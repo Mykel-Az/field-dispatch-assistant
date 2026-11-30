@@ -5,11 +5,23 @@ turns a prompt into text. What the text means, and whether it may be used, is de
 by the `api` layer (see api/services/ai_assist.py).
 """
 
+import contextlib
 from typing import Protocol
 
 
 class AIError(Exception):
     """The call could not be completed (no key, timeout, quota, bad response)."""
+
+
+def http_error_reason(exc) -> str:
+    """ "provider answered 400: API key not valid", not just "400". The provider's own
+    message is the quickest way to see a wrong key, a retired model or a quota. It
+    never contains our key, and is cut short."""
+    detail = ""
+    with contextlib.suppress(Exception):  # a body we cannot read changes nothing
+        raw = exc.read(2000).decode("utf-8", "replace")
+        detail = " ".join(raw.split())[:200]
+    return f"provider answered {exc.code}" + (f": {detail}" if detail else "")
 
 
 class TextAssistant(Protocol):

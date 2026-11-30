@@ -223,8 +223,11 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
       if (s.priority) setPriority(s.priority as JobPriority);
       if (s.estimated_duration_minutes) setDuration(String(s.estimated_duration_minutes));
       setAiNote('Suggested by AI. Check each field before saving.');
-    } catch {
-      setAiNote('No suggestion this time. Fill the form in by hand.');
+    } catch (e) {
+      // The server says why (no key, wrong model, allowance used up) so a failure can be fixed.
+      setAiNote(
+        e instanceof ApiError && e.message ? e.message : 'No suggestion this time. Fill the form in by hand.',
+      );
     } finally {
       setAiBusy(false);
     }

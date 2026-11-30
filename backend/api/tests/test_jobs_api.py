@@ -769,3 +769,33 @@ def test_technician_filter_takes_several_values(dispatcher_a, org_a, technician_
         ids = {r["id"] for r in client.get(path + query).json()["results"]}
         assert ids == {a.pk, b.pk}
     assert client.get("/api/jobs/?technician=abc").status_code == 400
+
+
+def test_search_finds_part_of_a_title_in_any_case(dispatcher_a, org_a):
+    boiler = make_job(org_a, title="Boiler service - Elm St")
+    make_job(org_a, title="Fix the sink")
+    client = client_for(dispatcher_a)
+
+    def ids(query):
+        return [r["id"] for r in client.get(f"/api/jobs/?{query}").json()["results"]]
+
+    assert ids("search=boiler") == [boiler.pk]
+    assert ids("search=%20ELM%20") == [boiler.pk]
+    assert ids("search=nothing-like-this") == []
+    assert len(ids("search=")) == 2  # blank means no search
+
+
+def test_search_is_scoped_to_the_organization(dispatcher_a, org_b):
+    make_job(org_b, title="Boiler in another firm")
+    response = client_for(dispatcher_a).get("/api/jobs/?search=boiler")
+    assert response.json()["results"] == []
+
+
+def test_the_jobs_list_pages_by_twenty(dispatcher_a, org_a):
+    for i in range(23):
+        make_job(org_a, title=f"Job {i}")
+    client = client_for(dispatcher_a)
+    first = client.get("/api/jobs/").json()
+    assert first["count"] == 23
+    assert len(first["results"]) == 20
+    assert len(client.get("/api/jobs/?page=2").json()["results"]) == 3

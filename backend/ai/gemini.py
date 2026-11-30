@@ -10,21 +10,26 @@ import os
 import urllib.error
 import urllib.request
 
-from .base import AIError
+from .base import AIError, http_error_reason
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
 class GeminiAssistant:
-    def __init__(self, api_key=None, model=None, timeout=8.0, fetch=None):
+    def __init__(self, api_key=None, model=None, timeout=20.0, fetch=None):
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "")
         self.model = model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
         self.timeout = timeout
         self._fetch = fetch or self._http_post
 
     def build_body(self, system: str, prompt: str, json_mode: bool) -> dict:
-        config = {"temperature": 0.2, "maxOutputTokens": 600}
+        # 2.5 models "think" first and the thinking counts against maxOutputTokens: with
+        # a small limit the answer is cut off mid-JSON. Thinking is off (budget 0) for
+        # this short, structured work, and the limit leaves room either way.
+        config = {"temperature": 0.2, "maxOutputTokens": 2048}
+        if self.model.startswith("gemini-2.5"):
+            config["thinkingConfig"] = {"thinkingBudget": 0}
         if json_mode:
             config["responseMimeType"] = "application/json"
         return {
@@ -62,6 +67,6 @@ class GeminiAssistant:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 return response.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
-            raise AIError(f"provider answered {exc.code}") from exc
+            raise AIError(http_error_reason(exc)) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise AIError(f"provider unreachable: {exc}") from exc

@@ -38,7 +38,7 @@ _CACHE_SECONDS = 24 * 3600
 
 
 class AIUnavailable(Exception):
-    """The provider failed, or the feature has no provider."""
+    """The provider failed, or the feature has no provider. `str()` says why."""
 
 
 class AISuggestionRejected(Exception):
@@ -93,7 +93,7 @@ def _call(organization, *, system: str, prompt: str, json_mode: bool) -> str:
         )
     except (AIError, ImportError) as error:
         log.warning("ai call failed: org %s: %s", organization.pk, error)
-        raise AIUnavailable() from error
+        raise AIUnavailable(str(error)) from error
     log.info(
         "ai call: org %s, %d chars in, %d out", organization.pk, len(prompt), len(reply)
     )

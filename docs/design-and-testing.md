@@ -309,8 +309,8 @@ CI (`.github/workflows/ci.yml`) runs the same on every push and pull request,
 backend against Postgres 16.
 
 ### Current size (collected, Sprint 3, after metrics)
-Backend 1013 tests (including 8 that need Postgres or saved Nominatim responses),
-frontend 294. Per-file counts: `pytest --collect-only -q`.
+Backend 1027 tests (including 8 that need Postgres or saved Nominatim responses),
+frontend 312. Per-file counts: `pytest --collect-only -q`.
 
 ### Quality bar (as followed in Sprint 2)
 - Every change ships with tests; a bug fix starts with a test that fails.

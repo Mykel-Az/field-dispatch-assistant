@@ -1708,6 +1708,7 @@ export interface operations {
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 scheduled_date?: string;
+                search?: string;
                 status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "canceled")[];
                 technician?: number[];
             };
@@ -2026,6 +2027,7 @@ export interface operations {
         parameters: {
             query?: {
                 scheduled_date?: string;
+                search?: string;
                 status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "canceled")[];
                 technician?: number[];
             };

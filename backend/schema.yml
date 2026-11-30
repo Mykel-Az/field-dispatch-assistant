@@ -240,6 +240,11 @@ paths:
           type: string
           format: date
       - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 100
+      - in: query
         name: status
         schema:
           type: array
@@ -650,6 +655,11 @@ paths:
         schema:
           type: string
           format: date
+      - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 100
       - in: query
         name: status
         schema:

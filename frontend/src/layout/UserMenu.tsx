@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import ThemeToggle from '../shared/components/ThemeToggle';
 import { ui } from '../shared/ui';
 
 interface Props {
@@ -87,7 +86,6 @@ export default function UserMenu({ name, role, org, settingsTo, onSignOut }: Pro
               Settings
             </Link>
           )}
-          <ThemeToggle />
           <button type="button" role="menuitem" className={ui.btnSmall} onClick={onSignOut}>
             Sign out
           </button>

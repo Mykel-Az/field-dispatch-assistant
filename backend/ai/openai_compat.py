@@ -17,7 +17,7 @@ import os
 import urllib.error
 import urllib.request
 
-from .base import AIError
+from .base import AIError, http_error_reason
 
 
 class OpenAICompatibleAssistant:
@@ -79,6 +79,6 @@ class OpenAICompatibleAssistant:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 return response.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
-            raise AIError(f"provider answered {exc.code}") from exc
+            raise AIError(http_error_reason(exc)) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise AIError(f"provider unreachable: {exc}") from exc

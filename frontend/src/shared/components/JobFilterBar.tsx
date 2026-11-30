@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fetchTechnicians } from '../api/client';
 import type { Technician } from '../api/models';
 import { hasFilters, toggleStatus, toggleTechnician, type JobFilterValues } from '../filters';
@@ -19,6 +19,25 @@ export default function JobFilterBar({ value, onChange, onClear }: Props) {
     fetchTechnicians().then(setTechnicians).catch(() => setTechnicians([]));
   }, []);
 
+  // The box types freely; the list is asked about 300 ms after the last key.
+  const [text, setText] = useState(value.search);
+  const latest = useRef({ value, onChange });
+  useEffect(() => {
+    latest.current = { value, onChange };
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follow a Clear or a link
+    setText(value.search);
+  }, [value.search]);
+  useEffect(() => {
+    if (text === latest.current.value.search) return;
+    const timer = setTimeout(
+      () => latest.current.onChange({ ...latest.current.value, search: text }),
+      300,
+    );
+    return () => clearTimeout(timer);
+  }, [text]);
+
   const names = technicians
     .filter((t) => value.technicians.includes(String(t.id)))
     .map((t) => t.user.full_name);
@@ -31,6 +50,17 @@ export default function JobFilterBar({ value, onChange, onClear }: Props) {
 
   return (
     <div className="my-5 grid gap-3">
+      <label className={ui.label}>
+        Search by title
+        <input
+          className={ui.input}
+          type="search"
+          placeholder="e.g. boiler"
+          value={text}
+          maxLength={100}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
       <div role="group" aria-label="Status" className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-sm font-medium text-ink-muted">Status</span>
         {JOB_STATUSES.map((s) => {

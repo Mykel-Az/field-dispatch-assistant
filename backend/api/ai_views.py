@@ -89,8 +89,15 @@ class JobSuggestView(APIView):
             ) from None
         except ai_assist.AISuggestionRejected:
             raise AIRejected() from None
-        except ai_assist.AIUnavailable:
-            raise AIFailed() from None
+        except ai_assist.AIUnavailable as error:
+            # Only dispatchers reach this. The reason ("provider answered 404: model
+            # not found") is what the person fixing the setup needs.
+            reason = str(error)
+            raise AIFailed(
+                f"AI assist is not available right now ({reason}). Fill the form by hand."
+                if reason
+                else None
+            ) from None
         return Response(suggestion)
 
 

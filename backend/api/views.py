@@ -11,6 +11,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import generics, mixins, serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -439,6 +440,12 @@ class JobCategoriesView(APIView):
 DETAIL_ACTIONS = {"retrieve", "create", "partial_update", "cancel"}
 
 
+class JobPagination(PageNumberPagination):
+    """The Jobs list shows 20 to a page (the global default stays 50)."""
+
+    page_size = 20
+
+
 class JobViewSet(
     TenantScopedViewMixin,
     mixins.ListModelMixin,
@@ -454,6 +461,7 @@ class JobViewSet(
     )
     permission_classes = [IsDispatcher]
     serializer_class = JobSerializer
+    pagination_class = JobPagination
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):

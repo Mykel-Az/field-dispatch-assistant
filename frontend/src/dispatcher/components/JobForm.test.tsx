@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobDetail } from '../../shared/api/models';
+import { ApiError } from '../../shared/api/http';
 import JobForm from './JobForm';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -376,5 +377,28 @@ describe('JobForm tells you what is missing', () => {
     await submit();
     expect(invalid().length).toBeGreaterThan(0);
     expect(host.textContent).toContain('check Address above');
+  });
+});
+
+describe('JobForm AI suggestion', () => {
+  it('shows the server’s reason when the suggestion fails, and keeps the form', async () => {
+    api.fetchAiStatus.mockResolvedValue({ enabled: true, intake: true, explain: true });
+    api.suggestJob.mockRejectedValue(
+      new ApiError(503, { detail: 'AI assist is not available right now (provider answered 404). Fill the form by hand.' }),
+    );
+    await fillNewJob();
+    const button = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Suggest the details from the problem')!;
+    await press(button);
+    expect(host.textContent).toContain('provider answered 404');
+    expect(labelled('Name').value).toBe('Ada Customer');
+  });
+
+  it('falls back to a plain note when the failure has no message', async () => {
+    api.fetchAiStatus.mockResolvedValue({ enabled: true, intake: true, explain: true });
+    api.suggestJob.mockRejectedValue(new Error('network'));
+    await fillNewJob();
+    const button = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Suggest the details from the problem')!;
+    await press(button);
+    expect(host.textContent).toContain('No suggestion this time');
   });
 });

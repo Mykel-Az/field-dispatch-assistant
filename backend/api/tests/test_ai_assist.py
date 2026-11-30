@@ -105,7 +105,10 @@ def test_a_failing_provider_is_a_503_and_the_form_stays_manual(
     dispatcher_a, monkeypatch
 ):
     monkeypatch.setattr(ai_assist, "get_assistant", lambda: FakeAssistant(fail=True))
-    assert ask(dispatcher_a).status_code == 503
+    response = ask(dispatcher_a)
+    assert response.status_code == 503
+    # the dispatcher (who can fix the setup) is told why, not just "unavailable"
+    assert "fake provider failure" in response.json()["detail"]
 
 
 def test_an_unusable_answer_is_a_422(dispatcher_a, monkeypatch):

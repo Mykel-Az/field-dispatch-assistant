@@ -770,6 +770,8 @@ class JobFilterSerializer(serializers.Serializer):
     technician = serializers.ListField(
         child=serializers.IntegerField(min_value=1), required=False
     )
+    # Part of the title, any case: "boiler" finds "Boiler service - Elm St".
+    search = serializers.CharField(required=False, allow_blank=True, max_length=100)
 
     def filter(self, queryset):
         """Apply the validated filters to a Job queryset."""
@@ -780,6 +782,8 @@ class JobFilterSerializer(serializers.Serializer):
             queryset = queryset.filter(scheduled_date=data["scheduled_date"])
         if data.get("technician"):
             queryset = queryset.filter(technician_id__in=data["technician"])
+        if data.get("search", "").strip():
+            queryset = queryset.filter(title__icontains=data["search"].strip())
         return queryset
 
 

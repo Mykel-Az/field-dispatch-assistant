@@ -7,6 +7,7 @@ import { useOrgTimezone } from '../shared/useOrgTimezone';
 import { ui } from '../shared/ui';
 import NavDrawer from './NavDrawer';
 import NotificationBell from './NotificationBell';
+import ThemeToggle from '../shared/components/ThemeToggle';
 import UserMenu from './UserMenu';
 import { navItems, settingsItem } from './navItems';
 
@@ -75,7 +76,7 @@ export default function AppLayout() {
           {hasMenu && (
             <button
               type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-xl border-[1.5px] border-line-strong bg-surface"
+              className="grid size-11 shrink-0 lg:hidden place-items-center rounded-xl border-[1.5px] border-line-strong bg-surface"
               aria-label="Open menu"
               aria-expanded={open}
               onClick={() => setOpenAt(location.key)}
@@ -89,6 +90,7 @@ export default function AppLayout() {
             <Brand name={user.organization.name} />
           </div>
           {user.role !== 'technician' && <NotificationBell />}
+          <ThemeToggle />
           <UserMenu
             name={user.full_name}
             role={ROLE_LABEL[user.role]}

@@ -79,6 +79,32 @@ def search_text(address: str, postal_code: str) -> str:
     return ", ".join(part for part in (street.strip(" ,"), zip_code) if part)
 
 
+def search_attempts(address: str, postal_code: str) -> list[str]:
+    """What to ask, in order, until something matches. Free text is picky: a wrong
+    ZIP, a missing "St", or a neighbourhood name in the middle each make the full
+    line return nothing, while a looser question still finds the street.
+
+    1. street, city, state and ZIP as typed (without unit numbers)
+    2. the same without the ZIP (a wrong ZIP is the commonest reason for no match)
+    3. the first line only ("123 Main St") with the ZIP
+    4. the ZIP alone: only the area is known, so the result is "approximate"
+    """
+    full = search_text(address, postal_code)
+    street = _TRAILING_ZIP.sub("", address.strip())
+    zip_code = postal_code.strip() or (
+        found.group(1) if (found := _TRAILING_ZIP.search(address.strip())) else ""
+    )
+    # Without a city or state, a street name alone could match any town in the
+    # country, so the ZIP-less question is only asked when the address says where.
+    no_zip = search_text(street, "") if "," in street else ""
+    first_line = search_text(street.split(",")[0], zip_code)
+    attempts: list[str] = []
+    for text in (full, no_zip, first_line, zip_code):
+        if text and text not in attempts:
+            attempts.append(text)
+    return attempts
+
+
 class NominatimGeocoder:
     def __init__(
         self,
@@ -87,6 +113,7 @@ class NominatimGeocoder:
         timeout=8.0,
         country_codes="us",
         fetch=None,
+        pause=None,
     ):
         self.base_url = base_url or os.environ.get("NOMINATIM_URL", DEFAULT_URL)
         self.user_agent = user_agent or os.environ.get(
@@ -96,10 +123,13 @@ class NominatimGeocoder:
         self.timeout = timeout
         self.country_codes = country_codes
         self._fetch = fetch or self._http_get
+        # Called before every request after the first: the public service allows one
+        # a second, and a fallback is one more request.
+        self._pause = pause
 
-    def build_url(self, address: str, postal_code: str) -> str:
+    def build_url(self, address: str, postal_code: str, text: str | None = None) -> str:
         params = {
-            "q": search_text(address, postal_code),
+            "q": search_text(address, postal_code) if text is None else text,
             "format": "jsonv2",
             "limit": 1,
             "addressdetails": 1,
@@ -111,12 +141,18 @@ class NominatimGeocoder:
     def geocode(self, address: str, postal_code: str) -> GeocodeResult | None:
         if not (address.strip() or postal_code.strip()):
             return None
-        body = self._fetch(self.build_url(address, postal_code))
-        try:
-            payload = json.loads(body)
-        except (TypeError, ValueError) as exc:
-            raise GeocodingError("response is not JSON") from exc
-        return parse_response(payload, postal_code)
+        for number, text in enumerate(search_attempts(address, postal_code)):
+            if number and self._pause:
+                self._pause()
+            body = self._fetch(self.build_url(address, postal_code, text))
+            try:
+                payload = json.loads(body)
+            except (TypeError, ValueError) as exc:
+                raise GeocodingError("response is not JSON") from exc
+            result = parse_response(payload, postal_code)
+            if result is not None:
+                return result
+        return None
 
     def _http_get(self, url: str) -> str:
         request = urllib.request.Request(
@@ -141,4 +177,7 @@ class CachedNominatimGeocoder(CachingGeocoder):
     SHARED = True
 
     def __init__(self):
-        super().__init__(NominatimGeocoder(), GeocodeCache(), Throttle(1.0))
+        throttle = Throttle(1.0)
+        super().__init__(
+            NominatimGeocoder(pause=throttle.wait), GeocodeCache(), throttle
+        )

@@ -48,3 +48,4 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [041](041-planner-benchmark.md) | Seeded benchmark harness for the planner |
 | [042](042-settings-placement-and-office-location.md) | Settings with the account; office location found or placed, not typed |
 | [043](043-incomplete-rests-no-failed-and-field-notifications.md) | Incomplete rests until the dispatcher decides; no Failed; field notifications |
+| [044](044-geocoding-fallbacks-and-jobs-list.md) | Geocoding falls back to looser questions; Jobs list 20 per page with title search |
