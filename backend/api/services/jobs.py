@@ -318,16 +318,18 @@ def transition(
         if to in (lc.UNASSIGNED, lc.CANCELED):
             # Back to the queue, or dead: let go of the technician and the stop.
             locked.technician = None
+        if to in (lc.UNASSIGNED, lc.CANCELED, lc.INCOMPLETE):
+            # Incomplete keeps the technician who tried it, but the stop is gone.
             locked.sequence_position = None
             locked.estimated_arrival = None
-        if to in (lc.ASSIGNED, lc.UNASSIGNED, lc.CANCELED):
+        if to in (lc.ASSIGNED, lc.UNASSIGNED, lc.CANCELED, lc.INCOMPLETE):
             # An old "why" must not outlive the decision it explained. The planner
             # writes the new one right after it assigns.
             locked.plan_explanation = None
         now = timezone.now()
         if to == lc.ONGOING:
             locked.arrived_at = now
-        if to in (lc.COMPLETED, lc.INCOMPLETE, lc.FAILED):
+        if to in (lc.COMPLETED, lc.INCOMPLETE):
             locked.completed_at = now
         locked.version += 1
         locked.save()
@@ -416,37 +418,27 @@ def complete_job(*, job, technician, actor):
         return transition(locked, lc.COMPLETED, actor)
 
 
-def _returned_by(job, technician):
-    """True when this technician already marked the job incomplete and it went back
-    to the queue and nothing has happened to it since (the repeat of a finished action)."""
-    last_two = list(job.history.filter(kind="status").order_by("-id")[:2])
-    return (
-        job.status == JobStatus.UNASSIGNED
-        and len(last_two) == 2
-        and last_two[0].from_status == lc.INCOMPLETE
-        and last_two[0].to_status == lc.UNASSIGNED
-        and last_two[1].to_status == lc.INCOMPLETE
-        and last_two[1].technician_id == technician.pk
-    )
+def incomplete_job(*, job, technician, actor, reason, not_viable=False):
+    """Ongoing -> Incomplete, with a reason. The job rests there until a dispatcher decides
+    (back to the queue, or cancel). Repeating it answers with the job as it is.
 
-
-def incomplete_job(*, job, technician, actor, reason):
-    """Ongoing -> Incomplete (with a reason) and straight back to the queue.
-
-    Two history rows, so the story reads: could not finish (why), then back in the
-    queue. Repeating it once the job is back in the queue answers with that job.
+    `not_viable` is the technician saying the job cannot be done at all (wrong address,
+    customer refused, work not what was described); it is an Incomplete with that reason
+    prefix, which the dispatcher sees in the notification and the history.
     """
     with transaction.atomic():
         locked = _lock(job, technician)
         if not _owns(locked, technician):
-            if _returned_by(locked, technician):
-                return locked
             raise NotYourJob
-        marked = transition(locked, lc.INCOMPLETE, actor, reason)
+        if locked.status == JobStatus.INCOMPLETE:
+            return locked
+        text = reason.strip()
+        if not_viable and text:
+            text = f"{NOT_VIABLE_PREFIX}{text}"
+        marked = transition(locked, lc.INCOMPLETE, actor, text)
         Job.objects.filter(pk=marked.pk).update(attempt_count=F("attempt_count") + 1)
-        return transition(
-            marked,
-            lc.UNASSIGNED,
-            actor,
-            "Returned to the queue: the job was not finished.",
-        )
+        marked.refresh_from_db()
+        return marked
+
+
+NOT_VIABLE_PREFIX = "Not viable: "

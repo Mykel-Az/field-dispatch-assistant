@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from .ai_views import AIStatusView, JobSuggestView, ScheduleExplainView
+from .notification_views import NotificationsReadView, NotificationsView
 from .views import (
     ChangePasswordView,
     DashboardView,
@@ -22,6 +23,7 @@ from .views import (
     TechnicianCompleteView,
     TechnicianIncompleteView,
     TechnicianJobsView,
+    TechnicianNotViableView,
     TechnicianViewSet,
     UserViewSet,
     get_csrf_token,
@@ -64,9 +66,20 @@ urlpatterns = [
         name="technician-job-complete",
     ),
     path(
+        "technician/me/jobs/<int:pk>/not-viable/",
+        TechnicianNotViableView.as_view(),
+        name="technician-job-not-viable",
+    ),
+    path(
         "technician/me/jobs/<int:pk>/incomplete/",
         TechnicianIncompleteView.as_view(),
         name="technician-job-incomplete",
+    ),
+    path("notifications/", NotificationsView.as_view(), name="notifications"),
+    path(
+        "notifications/read/",
+        NotificationsReadView.as_view(),
+        name="notifications-read",
     ),
     path("ai/status/", AIStatusView.as_view(), name="ai-status"),
     path("jobs/suggest/", JobSuggestView.as_view(), name="job-suggest"),

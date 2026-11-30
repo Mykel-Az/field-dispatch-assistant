@@ -13,7 +13,8 @@ export function progress(jobs: TechnicianJob[]): { done: number; total: number }
 
 /** The list after an action: the job as the server now has it, or gone when it left my list. */
 export function afterAction(jobs: TechnicianJob[], updated: TechnicianJob): TechnicianJob[] {
-  if (updated.status === 'unassigned') return jobs.filter((j) => j.id !== updated.id);
+  // An unassigned or incomplete job is no longer on my day: the dispatcher has it now.
+  if (updated.status === 'unassigned' || updated.status === 'incomplete') return jobs.filter((j) => j.id !== updated.id);
   return jobs.map((j) => (j.id === updated.id ? updated : j));
 }
 

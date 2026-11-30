@@ -13,7 +13,7 @@ from .jobs import local_date
 WEEK_DAYS = 7
 ATTENTION_LIMIT = 8
 # Jobs that need a person to look at them, most pressing first.
-ATTENTION_STATUSES = [JobStatus.UNASSIGNED, JobStatus.INCOMPLETE, JobStatus.FAILED]
+ATTENTION_STATUSES = [JobStatus.UNASSIGNED, JobStatus.INCOMPLETE]
 BUSY_STATUSES = [JobStatus.ASSIGNED, JobStatus.ONGOING, JobStatus.COMPLETED]
 _PRIORITY_RANK = {JobPriority.HIGH: 0, JobPriority.NORMAL: 1, JobPriority.LOW: 2}
 

@@ -125,6 +125,30 @@ export default function AssignPanel({ job, onChanged }: Props) {
       </section>
     );
   }
+  if (job.status === 'incomplete') {
+    return (
+      <section className={ui.card}>
+        <h2 className="mb-1 text-lg font-bold">
+          {job.technician?.full_name ? `${job.technician.full_name} could not finish this job` : 'This job is incomplete'}
+        </h2>
+        <p className={ui.muted}>
+          The reason is in the history below. Put it back in the queue to plan it again, or cancel it.
+        </p>
+        {error && (
+          <p role="alert" className={`${ui.error} mt-2`}>
+            {error}
+          </p>
+        )}
+        <button
+          className={`${ui.btn} mt-3`}
+          disabled={busy}
+          onClick={() => run(() => unassignJob(job.id, job.version))}
+        >
+          {busy ? 'Working…' : 'Put back in the queue'}
+        </button>
+      </section>
+    );
+  }
   if (!unassigned) return null;
 
   const noLocation =

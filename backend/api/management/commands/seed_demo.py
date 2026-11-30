@@ -143,7 +143,11 @@ JOBS = [
         2,
         False,
         "tomas",
-        ASSIGNED + ["ongoing", "failed:Customer not home, no answer after 20 minutes"],
+        ASSIGNED
+        + [
+            "ongoing",
+            "incomplete:Not viable: customer not home, no answer after 20 minutes",
+        ],
         None,
         "",
     ),
@@ -505,7 +509,7 @@ PLANNING_JOBS = [
 
 # A week of varied work, so the dashboard, the week strip, the technician loads and the
 # time display all have something to show. Durations are deliberately uneven (25 minutes,
-# 1 h 25 min, 2 h 30 min ...). Jobs in the past are finished or failed, for the history.
+# 1 h 25 min, 2 h 30 min ...). Jobs in the past are finished or incomplete, for the history.
 # day offset, title, customer, category, address, zip, start hour, window hours, minutes,
 # urgent, technician key, path, custom skill (None = the category's skills), complexity
 EXTRA_JOBS = [
@@ -514,7 +518,7 @@ EXTRA_JOBS = [
     (-3, "Paint two bedrooms", "Singh Residence", "painting", "19 Bluff Rd", "78731", 8, 3, 330, False, "ravi", COMPLETED, None, "major"),
     (-2, "Weekly pool service", "Hillcrest Club", "other", "5 Hillcrest Dr", "78746", 9, 2, 55, False, "sofia", COMPLETED, POOL, "major"),
     (-2, "Deep clean after renovation", "Oakmont Lofts", "cleaning", "902 Oakmont Ave", "78702", 8, 3, 205, False, "sofia", COMPLETED, None, "major"),
-    (-2, "Fix leaking tap", "Delgado Home", "plumbing", "41 Spruce St", "78705", 13, 2, 40, False, "kofi", ASSIGNED + ["ongoing", "failed:Wrong part, customer to reorder"], None, "minor"),
+    (-2, "Fix leaking tap", "Delgado Home", "plumbing", "41 Spruce St", "78705", 13, 2, 40, False, "kofi", ASSIGNED + ["ongoing", "incomplete:Wrong part, customer to reorder"], None, "minor"),
     (-1, "Replace damaged shingles", "Riverside Duplex", "roofing", "77 River Rd", "78741", 8, 3, 150, False, "ben", COMPLETED, None, "major"),
     (0, "Install 6-panel solar array", "Greenfield School", "other", "1 Greenfield Way", "78745", 8, 4, 270, False, "ben", ONGOING, SOLAR, "major"),
     (0, "Lockout, front door", "Walker Residence", "locksmith", "63 Walker St", "78704", 0, 0, 25, True, "lena", ASSIGNED, None, "major"),

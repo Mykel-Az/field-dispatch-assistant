@@ -7,12 +7,11 @@ const counts = {
   ongoing: 1,
   completed: 2,
   incomplete: 1,
-  failed: 2,
   canceled: 5,
 };
 
 describe('tilesFor', () => {
-  it('reads each number from its own status and joins incomplete with failed', () => {
+  it('reads each number from its own status and counts what the list shows: waiting plus incomplete', () => {
     const t = Object.fromEntries(
       tilesFor({ total: 18, counts, urgent_waiting: 2 }).map((x) => [x.key, x]),
     );
@@ -23,7 +22,7 @@ describe('tilesFor', () => {
     expect(t.assigned.value).toBe(4);
     expect(t.ongoing.value).toBe(1);
     expect(t.completed.value).toBe(2);
-    expect(t.look.value).toBe(3);
+    expect(t.look.value).toBe(4); // 3 waiting + 1 incomplete, the same jobs the list shows
   });
   it('adds no notes when there is nothing to say, and survives missing statuses', () => {
     const t = tilesFor({ total: 0, counts: {}, urgent_waiting: 0 });

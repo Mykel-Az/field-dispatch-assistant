@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ui } from '../../shared/ui';
 
 interface Props {
+  /** "incomplete": ran out of time or parts. "not_viable": it cannot be done at all. */
+  kind?: 'incomplete' | 'not_viable';
   jobTitle: string;
   busy: boolean;
   error: string;
@@ -14,7 +16,8 @@ interface Props {
  * on the job's history when deciding what to do next. Nothing is sent until the
  * button; both buttons are disabled while sending so a second tap cannot repeat it.
  */
-export default function ReasonDialog({ jobTitle, busy, error, onSend, onClose }: Props) {
+export default function ReasonDialog({ kind = 'incomplete', jobTitle, busy, error, onSend, onClose }: Props) {
+  const notViable = kind === 'not_viable';
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -59,9 +62,11 @@ export default function ReasonDialog({ jobTitle, busy, error, onSend, onClose }:
         onSubmit={submit}
         className="grid w-full max-w-md gap-3 rounded-t-card bg-surface p-5 shadow-xl sm:rounded-card"
       >
-        <h2 id="reason-title" className="text-lg font-bold">Couldn’t finish this job?</h2>
+        <h2 id="reason-title" className="text-lg font-bold">
+          {notViable ? 'This job can’t be done?' : 'Couldn’t finish this job?'}
+        </h2>
         <p className={ui.muted}>
-          “{jobTitle}” goes back to the dispatcher’s queue. Tell them what happened.
+          “{jobTitle}” is reported to the dispatcher as {notViable ? 'not possible' : 'incomplete'}, and they decide what happens next. Tell them what happened.
         </p>
         <label className={ui.label}>
           What went wrong
@@ -82,7 +87,7 @@ export default function ReasonDialog({ jobTitle, busy, error, onSend, onClose }:
         {error && <p role="alert" className={ui.error}>{error}</p>}
         <div className="grid gap-2">
           <button type="submit" className={`${ui.btnDanger} min-h-14 text-base`} disabled={busy}>
-            {busy ? 'Sending…' : 'Send back to the queue'}
+            {busy ? 'Sending…' : 'Tell the dispatcher'}
           </button>
           <button type="button" className={`${ui.btnSmall} min-h-14 text-base`} disabled={busy} onClick={onClose}>
             Keep working

@@ -101,6 +101,6 @@ def test_the_same_incomplete_sent_twice_at_once_is_one_change(
         * 2
     )
 
-    assert results == ["unassigned", "unassigned"]
+    assert results == ["incomplete", "incomplete"]
     assert JobStatusHistory.objects.filter(job=job, to_status="incomplete").count() == 1
     assert Job.objects.get(pk=job.pk).attempt_count == 1

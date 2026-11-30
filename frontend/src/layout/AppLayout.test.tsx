@@ -8,7 +8,11 @@ import { navItems } from './navItems';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const auth = vi.hoisted(() => ({ role: 'dispatcher', signOut: vi.fn() }));
+const auth = vi.hoisted(() => ({ role: 'dispatcher', signOut: vi.fn(), unread: 0 }));
+vi.mock('../shared/api/client', () => ({
+  fetchNotifications: () => Promise.resolve({ unread: auth.unread, groups: [] }),
+  markNotificationsRead: () => Promise.resolve(),
+}));
 vi.mock('../auth/useAuth', () => ({
   useAuth: () => ({
     user: {
@@ -24,6 +28,7 @@ let root: Root;
 let host: HTMLElement;
 beforeEach(() => {
   auth.role = 'dispatcher';
+  auth.unread = 0;
   auth.signOut.mockReset().mockResolvedValue(undefined);
   host = document.createElement('div');
   document.body.append(host);
@@ -86,7 +91,7 @@ describe('AppLayout drawer', () => {
     await open();
     const links = [...drawer()!.querySelectorAll('a')];
     expect(links.map((a) => a.textContent)).toEqual([
-      'Dashboard', 'Jobs', 'Plan', 'Map', 'Technicians', 'Settings',
+      'Dashboard', 'Jobs', 'Plan', 'Map', 'Technicians',
     ]);
     expect(links.find((a) => a.textContent === 'Map')!.getAttribute('aria-current')).toBe('page');
   });
@@ -142,13 +147,13 @@ describe('AppLayout drawer', () => {
     expect(document.activeElement).toBe(items[items.length - 1]);
   });
 
-  it('signs out from the drawer', async () => {
+  it('keeps the account out of the drawer: that is in the top-right menu', async () => {
     await mount();
     await open();
-    await act(async () => {
-      [...drawer()!.querySelectorAll('button')].find((b) => b.textContent === 'Sign out')!.click();
-    });
-    expect(auth.signOut).toHaveBeenCalledTimes(1);
+    const text = drawer()!.textContent ?? '';
+    expect(text).not.toContain('Sign out');
+    expect(text).not.toContain('Settings');
+    expect(text).not.toContain('Dark mode');
   });
 
   it('shows Team to a head dispatcher', async () => {
@@ -159,16 +164,79 @@ describe('AppLayout drawer', () => {
   });
 });
 
+const accountMenu = () => host.querySelector<HTMLButtonElement>('button[aria-label="Account menu"]')!;
+const bell = () => host.querySelector<HTMLButtonElement>('button[aria-label^="Notifications"]');
+
+describe('AppLayout account menu', () => {
+  it('holds who you are, Settings, the theme switch and Sign out', async () => {
+    await mount();
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    await act(async () => accountMenu().click());
+    const menu = host.querySelector('[role="menu"]')!.textContent ?? '';
+    for (const part of ['Alex Morgan', 'Dispatcher', 'Brightline', 'Settings', 'Dark mode', 'Sign out']) {
+      expect(menu).toContain(part);
+    }
+  });
+
+  it('signs out from the menu', async () => {
+    await mount();
+    await act(async () => accountMenu().click());
+    await act(async () => {
+      [...host.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].find((b) => b.textContent === 'Sign out')!.click();
+    });
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('Escape closes it', async () => {
+    await mount();
+    await act(async () => accountMenu().click());
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('the sidebar has no account section at the bottom', async () => {
+    await mount();
+    const side = host.querySelector('aside')!.textContent ?? '';
+    expect(side).not.toContain('Sign out');
+    expect(side).not.toContain('Alex Morgan');
+  });
+});
+
+describe('AppLayout notification bell', () => {
+  it('shows a red dot only while something is unread', async () => {
+    auth.unread = 2;
+    await mount();
+    expect(host.querySelector('[data-testid="unread-dot"]')).toBeTruthy();
+    expect(bell()!.getAttribute('aria-label')).toContain('2 unread');
+  });
+
+  it('shows no dot when everything is read', async () => {
+    await mount();
+    expect(host.querySelector('[data-testid="unread-dot"]')).toBeNull();
+  });
+
+  it('opening it clears the dot', async () => {
+    auth.unread = 1;
+    await mount();
+    await act(async () => bell()!.click());
+    expect(host.querySelector('[data-testid="unread-dot"]')).toBeNull();
+    expect(host.textContent).toContain('From the field');
+  });
+});
+
 describe('AppLayout for a technician', () => {
-  it('has no menu to open, just the brand, the theme switch and Sign out', async () => {
+  it('has no menu to open and no bell: the brand and the account menu only', async () => {
     auth.role = 'technician';
     await mount('/tech');
     expect(menuButton()).toBeNull();
+    expect(bell()).toBeNull();
     expect(host.querySelector('aside')).toBeNull();
     expect(host.querySelector('header')!.textContent).toContain('Brightline');
-    expect([...host.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
-      'Dark mode: off',
-      'Sign out',
-    ]);
+    await act(async () => accountMenu().click());
+    const menu = host.querySelector('[role="menu"]')!.textContent ?? '';
+    expect(menu).toContain('Sign out');
+    expect(menu).not.toContain('Settings');
   });
 });

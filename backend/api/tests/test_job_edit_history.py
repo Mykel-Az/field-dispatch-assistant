@@ -117,7 +117,7 @@ def test_edit_rows_do_not_break_the_technicians_repeat_of_incomplete(
     again = job_service.incomplete_job(
         job=job, technician=technician, actor=technician_a, reason="No answer"
     )
-    assert again.status == "unassigned"  # the repeat is still answered, not refused
+    assert again.status == "incomplete"  # the repeat is still answered, not refused
 
 
 def test_history_stays_append_only_for_edit_rows(dispatcher_a, org_a):

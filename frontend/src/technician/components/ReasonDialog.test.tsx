@@ -37,9 +37,9 @@ const submit = () =>
   });
 
 describe('ReasonDialog', () => {
-  it('names the job and says it goes back to the queue', () => {
+  it('names the job and says the dispatcher decides', () => {
     show();
-    expect(host.querySelector('[role="dialog"]')?.textContent).toContain('“Fix AC” goes back to the dispatcher’s queue');
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain('“Fix AC” is reported to the dispatcher as incomplete');
   });
 
   it('will not send an empty or blank reason', () => {

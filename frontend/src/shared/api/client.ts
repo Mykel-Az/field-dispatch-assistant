@@ -126,9 +126,12 @@ export const fetchMyJobs = (date?: string) =>
 export const arriveJob = (id: number) => post<TechnicianJob>(`/technician/me/jobs/${id}/arrive/`);
 export const completeJob = (id: number) =>
   post<TechnicianJob>(`/technician/me/jobs/${id}/complete/`);
-/** Could not finish: needs a reason, and the job goes back to the dispatcher's queue. */
+/** Could not finish: needs a reason. The job becomes Incomplete and the dispatcher is told. */
 export const incompleteJob = (id: number, reason: string) =>
   post<TechnicianJob>(`/technician/me/jobs/${id}/incomplete/`, { reason });
+/** The job cannot be done at all (wrong address, refused, not as described). Also Incomplete. */
+export const notViableJob = (id: number, reason: string) =>
+  post<TechnicianJob>(`/technician/me/jobs/${id}/not-viable/`, { reason });
 
 export interface AddressCheck {
   status: 'ok' | 'approximate' | 'failed' | 'pending' | 'manual';
@@ -170,3 +173,9 @@ export const suggestJob = (description: string) =>
   post<JobSuggestion>('/jobs/suggest/', { description });
 export const explainDay = (date: string) =>
   post<AiExplanation>('/schedule/explain/', { date });
+
+// --- Notifications (ADR-043): what technicians did in the field, for dispatchers ---
+export type Notifications = components['schemas']['Notifications'];
+export type NotificationGroup = components['schemas']['NotificationGroup'];
+export const fetchNotifications = () => get<Notifications>('/notifications/');
+export const markNotificationsRead = () => post<void>('/notifications/read/', {});

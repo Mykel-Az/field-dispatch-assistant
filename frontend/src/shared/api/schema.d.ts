@@ -404,6 +404,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET /notifications/: what technicians did in the field, grouped by job. */
+        get: operations["notifications_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description POST /notifications/read/: the bell's red dot goes away (the list stays). */
+        post: operations["notifications_read_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organization/": {
         parameters: {
             query?: never;
@@ -604,6 +638,26 @@ export interface paths {
          *     it is now), a job in the wrong state 409, and a job that is not theirs 404.
          */
         post: operations["technician_me_jobs_incomplete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/technician/me/jobs/{id}/not-viable/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description The job cannot be done at all (not just "ran out of time"). Same outcome, Incomplete,
+         *     with the reason marked "Not viable" so the dispatcher can tell and cancel it.
+         */
+        post: operations["technician_me_jobs_not_viable_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -998,11 +1052,10 @@ export interface components {
          *     * `ongoing` - Ongoing
          *     * `completed` - Completed
          *     * `incomplete` - Incomplete
-         *     * `failed` - Failed
          *     * `canceled` - Canceled
          * @enum {string}
          */
-        JobStatusEnum: "unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "failed" | "canceled";
+        JobStatusEnum: "unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "canceled";
         JobSuggestInput: {
             description: string;
         };
@@ -1053,6 +1106,24 @@ export interface components {
         MapJobs: {
             results: components["schemas"]["MapJob"][];
             truncated: boolean;
+        };
+        NotificationGroup: {
+            job_id: number;
+            job_title: string;
+            items: components["schemas"]["NotificationItem"][];
+        };
+        NotificationItem: {
+            id: number;
+            kind: string;
+            technician: string;
+            reason: string;
+            /** Format: date-time */
+            at: string;
+            unread: boolean;
+        };
+        Notifications: {
+            unread: number;
+            groups: components["schemas"]["NotificationGroup"][];
         };
         Organization: {
             readonly id: number;
@@ -1637,7 +1708,7 @@ export interface operations {
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 scheduled_date?: string;
-                status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "failed" | "canceled")[];
+                status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "canceled")[];
                 technician?: number[];
             };
             header?: never;
@@ -1955,7 +2026,7 @@ export interface operations {
         parameters: {
             query?: {
                 scheduled_date?: string;
-                status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "failed" | "canceled")[];
+                status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "canceled")[];
                 technician?: number[];
             };
             header?: never;
@@ -1971,6 +2042,43 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MapJobs"];
                 };
+            };
+        };
+    };
+    notifications_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notifications"];
+                };
+            };
+        };
+    };
+    notifications_read_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2226,6 +2334,33 @@ export interface operations {
         };
     };
     technician_me_jobs_incomplete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TechnicianIncomplete"];
+                "application/x-www-form-urlencoded": components["schemas"]["TechnicianIncomplete"];
+                "multipart/form-data": components["schemas"]["TechnicianIncomplete"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnicianJob"];
+                };
+            };
+        };
+    };
+    technician_me_jobs_not_viable_create: {
         parameters: {
             query?: never;
             header?: never;

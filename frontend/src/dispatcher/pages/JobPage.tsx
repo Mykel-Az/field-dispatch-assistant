@@ -18,7 +18,7 @@ import JobForm from '../components/JobForm';
 import LocationPanel from '../components/LocationPanel';
 import { durationText } from '../../shared/duration';
 
-const FINISHED = new Set(['completed', 'failed', 'canceled']);
+const FINISHED = new Set(['completed', 'canceled']);
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (

@@ -250,7 +250,6 @@ paths:
             - ongoing
             - completed
             - incomplete
-            - failed
             - canceled
             type: string
             description: |-
@@ -259,7 +258,6 @@ paths:
               * `ongoing` - Ongoing
               * `completed` - Completed
               * `incomplete` - Incomplete
-              * `failed` - Failed
               * `canceled` - Canceled
       - in: query
         name: technician
@@ -663,7 +661,6 @@ paths:
             - ongoing
             - completed
             - incomplete
-            - failed
             - canceled
             type: string
             description: |-
@@ -672,7 +669,6 @@ paths:
               * `ongoing` - Ongoing
               * `completed` - Completed
               * `incomplete` - Incomplete
-              * `failed` - Failed
               * `canceled` - Canceled
       - in: query
         name: technician
@@ -692,6 +688,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/MapJobs'
           description: ''
+  /api/notifications/:
+    get:
+      operationId: notifications_retrieve
+      description: 'GET /notifications/: what technicians did in the field, grouped
+        by job.'
+      tags:
+      - notifications
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notifications'
+          description: ''
+  /api/notifications/read/:
+    post:
+      operationId: notifications_read_create
+      description: 'POST /notifications/read/: the bell''s red dot goes away (the
+        list stays).'
+      tags:
+      - notifications
+      security:
+      - sessionAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/organization/:
     get:
       operationId: organization_retrieve
@@ -974,6 +998,41 @@ paths:
       description: |-
         POST /technician/me/jobs/{id}/<action>/. Repeating it answers 200 (the job as
         it is now), a job in the wrong state 409, and a job that is not theirs 404.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - technician
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TechnicianIncomplete'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TechnicianIncomplete'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TechnicianIncomplete'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicianJob'
+          description: ''
+  /api/technician/me/jobs/{id}/not-viable/:
+    post:
+      operationId: technician_me_jobs_not_viable_create
+      description: |-
+        The job cannot be done at all (not just "ran out of time"). Same outcome, Incomplete,
+        with the reason marked "Not viable" so the dispatcher can tell and cancel it.
       parameters:
       - in: path
         name: id
@@ -1968,7 +2027,6 @@ components:
       - ongoing
       - completed
       - incomplete
-      - failed
       - canceled
       type: string
       description: |-
@@ -1977,7 +2035,6 @@ components:
         * `ongoing` - Ongoing
         * `completed` - Completed
         * `incomplete` - Incomplete
-        * `failed` - Failed
         * `canceled` - Canceled
     JobSuggestInput:
       type: object
@@ -2107,6 +2164,56 @@ components:
       required:
       - results
       - truncated
+    NotificationGroup:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        job_title:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationItem'
+      required:
+      - items
+      - job_id
+      - job_title
+    NotificationItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        kind:
+          type: string
+        technician:
+          type: string
+        reason:
+          type: string
+        at:
+          type: string
+          format: date-time
+        unread:
+          type: boolean
+      required:
+      - at
+      - id
+      - kind
+      - reason
+      - technician
+      - unread
+    Notifications:
+      type: object
+      properties:
+        unread:
+          type: integer
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationGroup'
+      required:
+      - groups
+      - unread
     Organization:
       type: object
       properties:

@@ -13,7 +13,8 @@ export interface Tile {
 /** The six numbers at the top: how many jobs, and where each stands. */
 export function tilesFor(d: Pick<Dashboard, 'total' | 'counts' | 'urgent_waiting'>): Tile[] {
   const c = d.counts;
-  const needsLook = (c.incomplete ?? 0) + (c.failed ?? 0);
+  // The same jobs the "Needs a look" list shows: waiting for a technician, or incomplete.
+  const needsLook = (c.unassigned ?? 0) + (c.incomplete ?? 0);
   return [
     {
       key: 'total',
@@ -32,7 +33,7 @@ export function tilesFor(d: Pick<Dashboard, 'total' | 'counts' | 'urgent_waiting
     { key: 'assigned', label: 'Assigned', value: c.assigned ?? 0, edge: 'bg-st-assigned' },
     { key: 'ongoing', label: 'In progress', value: c.ongoing ?? 0, edge: 'bg-st-ongoing' },
     { key: 'completed', label: 'Done', value: c.completed ?? 0, edge: 'bg-st-completed' },
-    { key: 'look', label: 'Needs a look', value: needsLook, edge: 'bg-st-failed' },
+    { key: 'look', label: 'Needs a look', value: needsLook, edge: 'bg-st-incomplete' },
   ];
 }
 

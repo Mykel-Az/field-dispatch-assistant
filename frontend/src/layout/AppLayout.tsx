@@ -4,9 +4,10 @@ import { useAuth } from '../auth/useAuth';
 import { ROLE_LABEL } from '../shared/api/models';
 import { initOrgTimezone } from '../shared/jobTime';
 import { useOrgTimezone } from '../shared/useOrgTimezone';
-import ThemeToggle from '../shared/components/ThemeToggle';
 import { ui } from '../shared/ui';
 import NavDrawer from './NavDrawer';
+import NotificationBell from './NotificationBell';
+import UserMenu from './UserMenu';
 import { navItems, settingsItem } from './navItems';
 
 const link = ({ isActive }: { isActive: boolean }) =>
@@ -60,37 +61,17 @@ export default function AppLayout() {
       ))}
     </nav>
   );
-  const account = (
-    <div className="grid gap-2">
-      <span className="text-sm text-ink-muted">
-        {user.full_name} · {ROLE_LABEL[user.role]}
-      </span>
-      {settings && (
-        <NavLink to={settings.to} className={link}>
-          {settings.label}
-        </NavLink>
-      )}
-      <ThemeToggle />
-      <button className={ui.btnSmall} onClick={leave}>Sign out</button>
-    </div>
-  );
-
   return (
     <div className={`${ui.page} ${hasMenu ? 'lg:flex' : ''}`}>
       {hasMenu && (
-        <aside className="hidden w-60 shrink-0 flex-col justify-between gap-6 border-r border-line bg-surface p-4 lg:sticky lg:top-0 lg:flex lg:h-screen">
-          <div className="grid gap-6">
-            <Brand name={user.organization.name} wrap />
-            {nav}
-          </div>
-          {account}
+        <aside className="hidden w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4 lg:sticky lg:top-0 lg:flex lg:h-screen">
+          <Brand name={user.organization.name} wrap />
+          {nav}
         </aside>
       )}
 
       <div className="min-w-0 flex-1">
-        <header
-          className={`sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-canvas px-4 py-2 ${hasMenu ? 'lg:hidden' : ''}`}
-        >
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-canvas px-4 py-2">
           {hasMenu && (
             <button
               type="button"
@@ -104,18 +85,17 @@ export default function AppLayout() {
               </svg>
             </button>
           )}
-          <div className="min-w-0 flex-1">
+          <div className={`min-w-0 flex-1 ${hasMenu ? 'lg:invisible' : ''}`}>
             <Brand name={user.organization.name} />
           </div>
-          {!hasMenu && (
-            <>
-              <span className="hidden text-sm text-ink-muted sm:inline">
-                {user.full_name} · {ROLE_LABEL[user.role]}
-              </span>
-              <ThemeToggle />
-              <button className={ui.btnSmall} onClick={leave}>Sign out</button>
-            </>
-          )}
+          {user.role !== 'technician' && <NotificationBell />}
+          <UserMenu
+            name={user.full_name}
+            role={ROLE_LABEL[user.role]}
+            org={user.organization.name}
+            settingsTo={settings?.to ?? null}
+            onSignOut={leave}
+          />
         </header>
 
         <main className="mx-auto my-4 max-w-6xl px-4 pb-10">
@@ -130,7 +110,6 @@ export default function AppLayout() {
             <button type="button" className={ui.btnSmall} onClick={close}>Close</button>
           </div>
           {nav}
-          <div className="mt-auto">{account}</div>
         </NavDrawer>
       )}
     </div>

@@ -5,7 +5,7 @@ import { formatWhen, placeLine, splitLocal } from '../../shared/jobTime';
 import { ui } from '../../shared/ui';
 import { directionsUrl, telHref } from '../jobsModel';
 
-export type Action = 'arrive' | 'complete' | 'incomplete';
+export type Action = 'arrive' | 'complete' | 'incomplete' | 'not_viable';
 
 interface Props {
   job: TechnicianJob;
@@ -99,6 +99,9 @@ export default function TechJobCard({ job, stop, current, blocked, busy, onActio
           </button>
           <button className={`${ui.btnDanger} ${BIG}`} disabled={busy || !ongoing} onClick={() => onAction(job, 'incomplete')}>
             Couldn’t finish
+          </button>
+          <button className={`${ui.btnSmall} min-h-12`} disabled={busy || !ongoing} onClick={() => onAction(job, 'not_viable')}>
+            This job can’t be done
           </button>
         </div>
       )}

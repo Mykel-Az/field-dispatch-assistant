@@ -178,7 +178,7 @@ def test_incomplete_needs_a_reason(client, org_a, me, dispatcher_a):
     assert Job.objects.get(pk=job.pk).status == JobStatus.ONGOING
 
 
-def test_incomplete_sends_the_job_back_to_the_queue_with_the_story(
+def test_incomplete_rests_as_incomplete_with_the_reason(
     client, org_a, me, dispatcher_a, technician_a
 ):
     job = assigned(org_a, me, dispatcher_a)
@@ -186,18 +186,13 @@ def test_incomplete_sends_the_job_back_to_the_queue_with_the_story(
     response = client.post(
         url(job, "incomplete"), {"reason": "Part not on the truck"}, format="json"
     )
-    assert response.status_code == 200 and response.data["status"] == "unassigned"
+    assert response.status_code == 200 and response.data["status"] == "incomplete"
     saved = Job.objects.get(pk=job.pk)
-    assert saved.technician is None and saved.attempt_count == 1
-    rows = list(
-        JobStatusHistory.objects.filter(
-            job=job, from_status__in=["ongoing", "incomplete"]
-        )
-    )
-    assert [(r.to_status, r.changed_by) for r in rows] == [
-        ("incomplete", technician_a),
-        ("unassigned", technician_a),
-    ]
+    assert saved.status == "incomplete" and saved.attempt_count == 1
+    assert saved.technician_id == me.pk  # who tried it stays on the job
+    assert saved.sequence_position is None and saved.estimated_arrival is None
+    rows = list(JobStatusHistory.objects.filter(job=job, from_status="ongoing"))
+    assert [(r.to_status, r.changed_by) for r in rows] == [("incomplete", technician_a)]
     assert rows[0].reason == "Part not on the truck"
     assert rows[0].technician_id == me.pk
 
@@ -210,8 +205,35 @@ def test_incomplete_twice_is_a_200_and_writes_nothing_more(
     client.post(url(job, "incomplete"), {"reason": "No access"}, format="json")
     count = JobStatusHistory.objects.filter(job=job).count()
     again = client.post(url(job, "incomplete"), {"reason": "No access"}, format="json")
-    assert again.status_code == 200 and again.data["status"] == "unassigned"
+    assert again.status_code == 200 and again.data["status"] == "incomplete"
     assert JobStatusHistory.objects.filter(job=job).count() == count
+    assert Job.objects.get(pk=job.pk).attempt_count == 1
+
+
+def test_not_viable_is_an_incomplete_marked_as_such(client, org_a, me, dispatcher_a):
+    job = assigned(org_a, me, dispatcher_a)
+    client.post(url(job, "arrive"))
+    response = client.post(
+        url(job, "not-viable"),
+        {"reason": "Wrong address, nobody lives here"},
+        format="json",
+    )
+    assert response.status_code == 200 and response.data["status"] == "incomplete"
+    row = JobStatusHistory.objects.filter(job=job, to_status="incomplete").get()
+    assert row.reason == "Not viable: Wrong address, nobody lives here"
+
+
+def test_not_viable_needs_a_reason_and_an_ongoing_job(client, org_a, me, dispatcher_a):
+    job = assigned(org_a, me, dispatcher_a)
+    assert (
+        client.post(url(job, "not-viable"), {"reason": "x"}, format="json").status_code
+        == 409
+    )
+    client.post(url(job, "arrive"))
+    assert (
+        client.post(url(job, "not-viable"), {"reason": " "}, format="json").status_code
+        == 400
+    )
 
 
 def test_incomplete_before_arriving_is_409(client, org_a, me, dispatcher_a):
@@ -229,6 +251,7 @@ def test_repeating_incomplete_after_the_job_moved_on_is_404(
     job = assigned(org_a, me, dispatcher_a)
     client.post(url(job, "arrive"))
     client.post(url(job, "incomplete"), {"reason": "No access"}, format="json")
+    job_service.transition(job, "unassigned", dispatcher_a)
     job_service.transition(job, "assigned", dispatcher_a, technician=colleague)
     response = client.post(
         url(job, "incomplete"), {"reason": "No access"}, format="json"
@@ -237,7 +260,7 @@ def test_repeating_incomplete_after_the_job_moved_on_is_404(
 
 
 # ---- whose job it is --------------------------------------------------------------------
-@pytest.mark.parametrize("action", ["arrive", "complete", "incomplete"])
+@pytest.mark.parametrize("action", ["arrive", "complete", "incomplete", "not-viable"])
 def test_someone_elses_job_is_404_and_untouched(
     client, org_a, colleague, dispatcher_a, action
 ):

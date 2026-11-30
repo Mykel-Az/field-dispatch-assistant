@@ -33,6 +33,9 @@ OBJECT_ID_FOR = {
     "/api/technician/me/jobs/{pk}/complete/": lambda owner: (
         make_job(owner.organization).pk
     ),
+    "/api/technician/me/jobs/{pk}/not-viable/": lambda owner: (
+        make_job(owner.organization).pk
+    ),
     "/api/technician/me/jobs/{pk}/incomplete/": lambda owner: (
         make_job(owner.organization).pk
     ),

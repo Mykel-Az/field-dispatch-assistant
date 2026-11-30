@@ -1008,6 +1008,30 @@ class TechnicianCompleteView(_TechnicianJobAction):
         return done
 
 
+class TechnicianNotViableView(_TechnicianJobAction):
+    """The job cannot be done at all (not just "ran out of time"). Same outcome, Incomplete,
+    with the reason marked "Not viable" so the dispatcher can tell and cancel it."""
+
+    @extend_schema(
+        request=TechnicianIncompleteSerializer, responses=TechnicianJobSerializer
+    )
+    def post(self, request, pk):
+        return super().post(request, pk)
+
+    def perform(self, request, job, technician):
+        serializer = TechnicianIncompleteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        marked = job_service.incomplete_job(
+            job=job,
+            technician=technician,
+            actor=request.user,
+            reason=serializer.validated_data["reason"],
+            not_viable=True,
+        )
+        _reestimate(technician, marked)
+        return marked
+
+
 class TechnicianIncompleteView(_TechnicianJobAction):
     @extend_schema(
         request=TechnicianIncompleteSerializer, responses=TechnicianJobSerializer

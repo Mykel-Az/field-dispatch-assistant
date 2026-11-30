@@ -47,3 +47,4 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [040](040-real-road-distances-plug-and-play.md) | Real road distances as a removable plug-in |
 | [041](041-planner-benchmark.md) | Seeded benchmark harness for the planner |
 | [042](042-settings-placement-and-office-location.md) | Settings with the account; office location found or placed, not typed |
+| [043](043-incomplete-rests-no-failed-and-field-notifications.md) | Incomplete rests until the dispatcher decides; no Failed; field notifications |

@@ -32,8 +32,8 @@ describe('job filters', () => {
   });
 
   it('toggles a status on and off', () => {
-    const on = toggleStatus(NO_FILTERS, 'failed');
-    expect(on.statuses).toEqual(['failed']);
-    expect(toggleStatus(on, 'failed').statuses).toEqual([]);
+    const on = toggleStatus(NO_FILTERS, 'incomplete');
+    expect(on.statuses).toEqual(['incomplete']);
+    expect(toggleStatus(on, 'incomplete').statuses).toEqual([]);
   });
 });

@@ -145,6 +145,8 @@ class CustomUser(AbstractUser):
     first_name = None
     last_name = None
     full_name = models.CharField(max_length=150, blank=True)
+    # Notifications newer than this are unread (ADR-043). Null means never opened.
+    notifications_seen_at = models.DateTimeField(null=True, blank=True)
     email = models.EmailField(unique=True, verbose_name="email address")
     role = models.CharField(max_length=20, choices=Role.choices, blank=True, default="")
     organization = models.ForeignKey(
@@ -308,7 +310,6 @@ class JobStatus(models.TextChoices):
     ONGOING = lc.ONGOING, "Ongoing"
     COMPLETED = lc.COMPLETED, "Completed"
     INCOMPLETE = lc.INCOMPLETE, "Incomplete"
-    FAILED = lc.FAILED, "Failed"
     CANCELED = lc.CANCELED, "Canceled"
 
 
