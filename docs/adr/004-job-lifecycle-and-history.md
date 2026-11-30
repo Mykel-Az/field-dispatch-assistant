@@ -1,6 +1,6 @@
 # ADR-004: Explicit job lifecycle with append-only status history
 
-Date: <fill in> · Status: Accepted
+Date: <fill in> · Status: Accepted, amended by [ADR-043](043-incomplete-rests-no-failed-and-field-notifications.md) (no Failed status; Incomplete rests)
 
 ## Context
 Dispatching, replanning, the technician page and the audit trail all depend on

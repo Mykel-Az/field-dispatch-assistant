@@ -1,3 +1,6 @@
+import logging
+from collections import defaultdict
+
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.db import transaction
 from django.db.models import F, Prefetch
@@ -8,6 +11,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import generics, mixins, serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -17,8 +21,10 @@ from .adapters import OrganizationNotConfigured
 from .exceptions import Conflict
 from .mixins import TenantScopedViewMixin
 from .models import (
+    CandidateSkillRule,
     GeocodeStatus,
     Job,
+    JobCategory,
     JobStatus,
     JobStatusHistory,
     Organization,
@@ -33,15 +39,22 @@ from .permissions import (
 )
 from .serializers import (
     GENERIC_LOGIN_ERROR,
+    AvailableSlotSerializer,
     ChangePasswordSerializer,
+    DashboardQuerySerializer,
+    DashboardSerializer,
+    DayMetricsSerializer,
+    ForceAssignResultSerializer,
     GeocodeLookupSerializer,
     GeocodeResultSerializer,
     HealthSerializer,
     JobAssignSerializer,
     JobCancelSerializer,
+    JobCategoryInfoSerializer,
     JobCreateSerializer,
     JobDetailSerializer,
     JobFilterSerializer,
+    JobForceAssignSerializer,
     JobPinSerializer,
     JobSerializer,
     JobUnassignSerializer,
@@ -54,6 +67,7 @@ from .serializers import (
     ScheduleQuerySerializer,
     ScheduleResultSerializer,
     SetPasswordSerializer,
+    SkillCreateSerializer,
     SkillSerializer,
     StaffCreateSerializer,
     TechnicianDetailSerializer,
@@ -64,8 +78,9 @@ from .serializers import (
     UserSerializer,
     UserUpdateSerializer,
 )
-from .services import accounts, locations, scheduling
+from .services import accounts, dashboard, locations, scheduling
 from .services import jobs as job_service
+from .services import skills as skill_service
 from .services.accounts import (
     CannotChangeOwnPasswordHereError,
     EmailUnavailableError,
@@ -193,7 +208,9 @@ class UserViewSet(
 
     @extend_schema(request=StaffCreateSerializer, responses={201: UserSerializer})
     def create(self, request):
-        serializer = StaffCreateSerializer(data=request.data)
+        serializer = StaffCreateSerializer(
+            data=request.data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         try:
             user = accounts.create_staff_user(
@@ -206,7 +223,9 @@ class UserViewSet(
     @extend_schema(request=UserUpdateSerializer, responses=UserSerializer)
     def partial_update(self, request, pk=None):
         user = self.get_object()  # 404 for another organization
-        serializer = UserUpdateSerializer(data=request.data)
+        serializer = UserUpdateSerializer(
+            data=request.data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         user.full_name = serializer.validated_data["full_name"]
         user.save(update_fields=["full_name"])
@@ -364,18 +383,67 @@ class TechnicianViewSet(
         return Response(TechnicianDetailSerializer(technician).data)
 
 
-class SkillViewSet(generics.ListAPIView):
-    """
-    API endpoint that allows skills to be viewed or created.
-    """
+class SkillViewSet(generics.ListCreateAPIView):
+    """The preset skills plus this organization's own; POST adds one of its own (ADR-035)."""
 
-    queryset = Skill.objects.all()
     serializer_class = SkillSerializer
     permission_classes = [IsDispatcher]
     pagination_class = None  # Disable pagination for this view
 
+    def get_queryset(self):
+        return Skill.objects.visible_to(self.request.user.organization)
+
+    @extend_schema(
+        request=SkillCreateSerializer,
+        responses={200: SkillSerializer, 201: SkillSerializer},
+    )
+    def post(self, request, *args, **kwargs):
+        """Add a skill. A name that already exists (any case) returns that skill with 200."""
+        serializer = SkillCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        skill, created = skill_service.create_skill(
+            organization=request.user.organization,
+            name=serializer.validated_data["name"],
+        )
+        return Response(
+            SkillSerializer(skill).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class JobCategoriesView(APIView):
+    """Each category, with the skills that may do a major job and a minor one (ADR-034)."""
+
+    permission_classes = [IsDispatcher]
+
+    @extend_schema(responses=JobCategoryInfoSerializer(many=True))
+    def get(self, request):
+        rules = CandidateSkillRule.objects.values_list(
+            "category", "skill_id", "minor_only"
+        )
+        major, minor = defaultdict(list), defaultdict(list)
+        for category, skill_id, minor_only in sorted(rules):
+            (minor if minor_only else major)[category].append(skill_id)
+        data = [
+            {
+                "value": c.value,
+                "label": c.label,
+                "major_skill_ids": major[c.value],
+                # a minor job accepts the specialist too
+                "minor_skill_ids": major[c.value] + minor[c.value],
+            }
+            for c in JobCategory
+        ]
+        return Response(JobCategoryInfoSerializer(data, many=True).data)
+
 
 DETAIL_ACTIONS = {"retrieve", "create", "partial_update", "cancel"}
+
+
+class JobPagination(PageNumberPagination):
+    """The Jobs list shows 20 to a page (the global default stays 50)."""
+
+    page_size = 20
 
 
 class JobViewSet(
@@ -393,6 +461,7 @@ class JobViewSet(
     )
     permission_classes = [IsDispatcher]
     serializer_class = JobSerializer
+    pagination_class = JobPagination
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
@@ -507,6 +576,87 @@ class JobViewSet(
                 "Set the job's location before assigning it.", code="location_required"
             ) from None
         return self._detail(updated)
+
+    @extend_schema(
+        request=JobForceAssignSerializer, responses=ForceAssignResultSerializer
+    )
+    @action(detail=True, methods=["post"], url_path="force-assign")
+    def force_assign(self, request, pk=None):
+        """Give an urgent job to a chosen technician now, sending back the jobs they have
+        not started that stand in the way (ADR-029). `dry_run` only reports them."""
+        job = self.get_object()  # 404 for another organization
+        serializer = JobForceAssignSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        technician = (
+            Technician.objects.for_organization(request.user.organization)
+            .select_related("user")
+            .filter(pk=data["technician_id"])
+            .first()
+        )
+        if technician is None:
+            raise ValidationError({"technician_id": "Unknown technician."})
+        if not technician.user.is_active:
+            raise Conflict(
+                "That technician is deactivated.", code="technician_inactive"
+            )
+        try:
+            result = scheduling.force_assign(
+                job=job,
+                technician=technician,
+                actor=request.user,
+                client_version=data["version"],
+                dry_run=data["dry_run"],
+            )
+        except scheduling.JobNotUrgent:
+            raise Conflict(
+                "Force-assign is for urgent jobs. Use Assign for this one.",
+                code="not_urgent",
+            ) from None
+        except job_service.IllegalJobTransition:
+            raise Conflict(
+                f"A {job.status} job cannot be assigned.", code="illegal_transition"
+            ) from None
+        except job_service.LocationRequired:
+            raise Conflict(
+                "Set the job's location before assigning it.", code="location_required"
+            ) from None
+        except OrganizationNotConfigured as error:
+            raise Conflict(str(error), code="organization_not_configured") from None
+        fresh = self.get_queryset().get(pk=result.job.pk)
+        return Response(
+            {
+                "job": JobDetailSerializer(fresh).data,
+                "bumped_job_ids": result.bumped_job_ids,
+                "estimated_arrival": result.estimated_arrival,
+                "sla_label": result.sla_label,
+                "slack_minutes": result.slack_minutes,
+                "dry_run": result.dry_run,
+            }
+        )
+
+    @extend_schema(
+        parameters=[OpenApiParameter("days", OpenApiTypes.INT, description="1 to 14")],
+        responses=AvailableSlotSerializer(many=True),
+    )
+    @action(detail=True, methods=["get"], url_path="available-slots")
+    def available_slots(self, request, pk=None):
+        """When this job could be booked: the earliest start per technician per day (ADR-032)."""
+        job = self.get_object()  # 404 for another organization
+        try:
+            days = int(request.query_params.get("days", 7))
+        except ValueError:
+            raise ValidationError({"days": "Enter a whole number of days."}) from None
+        try:
+            slots = scheduling.available_slots(job=job, days=days)
+        except job_service.LocationRequired:
+            raise Conflict(
+                "Set the job's location before looking for times.",
+                code="location_required",
+            ) from None
+        except OrganizationNotConfigured as error:
+            raise Conflict(str(error), code="organization_not_configured") from None
+        return Response(AvailableSlotSerializer(slots, many=True).data)
 
     @extend_schema(request=JobUnassignSerializer, responses=JobDetailSerializer)
     @action(detail=True, methods=["post"])
@@ -683,6 +833,73 @@ class ScheduleView(APIView):
         return Response(ScheduleResultSerializer(result).data)
 
 
+class DashboardView(APIView):
+    """GET /dashboard/?date=: the day at a glance (counts, who is busy, what needs a look)."""
+
+    permission_classes = [IsDispatcher]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("date", OpenApiTypes.DATE, required=False),
+            OpenApiParameter("week_from", OpenApiTypes.DATE, required=False),
+        ],
+        responses=DashboardSerializer,
+    )
+    def get(self, request):
+        query = DashboardQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        summary = dashboard.day_summary(
+            organization=request.user.organization,
+            day=query.validated_data.get("date"),
+            week_from=query.validated_data.get("week_from"),
+        )
+        return Response(
+            DashboardSerializer(
+                {
+                    "date": summary.day,
+                    "total": summary.total,
+                    "counts": summary.counts,
+                    "urgent_waiting": summary.urgent_waiting,
+                    "technicians": summary.technicians,
+                    "attention": summary.attention,
+                    "week": summary.week,
+                }
+            ).data
+        )
+
+
+class ScheduleMetricsView(APIView):
+    """GET /schedule/metrics/?date=: the day's plan next to a round-robin baseline.
+
+    Reads only. Same jobs, same technicians, timed the same way (ADR-030).
+    """
+
+    permission_classes = [IsDispatcher]
+
+    @extend_schema(
+        parameters=[OpenApiParameter("date", OpenApiTypes.DATE, required=False)],
+        responses=DayMetricsSerializer,
+    )
+    def get(self, request):
+        query = ScheduleQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        try:
+            result = scheduling.day_metrics(
+                organization=request.user.organization,
+                plan_date=query.validated_data.get("date"),
+            )
+        except OrganizationNotConfigured as error:
+            raise Conflict(str(error), code="organization_not_configured") from None
+        data = {
+            "plan_date": result.plan_date,
+            "jobs": result.jobs,
+            "in_queue": result.in_queue,
+            "plan": result.plan,
+            "baseline": result.baseline,
+        }
+        return Response(DayMetricsSerializer(data).data)
+
+
 # ---- the technician's own day (S2-7) ------------------------------------------
 def _my_technician(request):
     """The signed-in technician's profile, or 404 (a technician user with no profile
@@ -776,15 +993,51 @@ class TechnicianArriveView(_TechnicianJobAction):
         )
 
 
+def _reestimate(technician, job):
+    """Restate the technician's later stops. A failure here never undoes their action."""
+    try:
+        scheduling.reestimate_after_finish(technician=technician, finished_job=job)
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "re-estimate failed for %s", technician.pk
+        )
+
+
 class TechnicianCompleteView(_TechnicianJobAction):
     @extend_schema(request=None, responses=TechnicianJobSerializer)
     def post(self, request, pk):
         return super().post(request, pk)
 
     def perform(self, request, job, technician):
-        return job_service.complete_job(
+        done = job_service.complete_job(
             job=job, technician=technician, actor=request.user
         )
+        _reestimate(technician, done)
+        return done
+
+
+class TechnicianNotViableView(_TechnicianJobAction):
+    """The job cannot be done at all (not just "ran out of time"). Same outcome, Incomplete,
+    with the reason marked "Not viable" so the dispatcher can tell and cancel it."""
+
+    @extend_schema(
+        request=TechnicianIncompleteSerializer, responses=TechnicianJobSerializer
+    )
+    def post(self, request, pk):
+        return super().post(request, pk)
+
+    def perform(self, request, job, technician):
+        serializer = TechnicianIncompleteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        marked = job_service.incomplete_job(
+            job=job,
+            technician=technician,
+            actor=request.user,
+            reason=serializer.validated_data["reason"],
+            not_viable=True,
+        )
+        _reestimate(technician, marked)
+        return marked
 
 
 class TechnicianIncompleteView(_TechnicianJobAction):
@@ -797,9 +1050,11 @@ class TechnicianIncompleteView(_TechnicianJobAction):
     def perform(self, request, job, technician):
         serializer = TechnicianIncompleteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return job_service.incomplete_job(
+        returned = job_service.incomplete_job(
             job=job,
             technician=technician,
             actor=request.user,
             reason=serializer.validated_data["reason"],
         )
+        _reestimate(technician, returned)
+        return returned

@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   arriveJob: vi.fn(),
   completeJob: vi.fn(),
   incompleteJob: vi.fn(),
+  notViableJob: vi.fn(),
 }));
 vi.mock('../../shared/api/client', () => api);
 vi.mock('../../auth/useAuth', () => ({
@@ -92,6 +93,7 @@ describe('TechnicianHome', () => {
       'Arrive',
       'Complete',
       'Couldn’t finish',
+      'This job can’t be done',
     ]);
     expect(card(2).querySelector('[role="group"]')).toBeNull();
   });
@@ -158,14 +160,14 @@ describe('TechnicianHome', () => {
     await click('Couldn’t finish');
     expect(host.querySelector('[role="dialog"]')).toBeTruthy();
     expect(api.incompleteJob).not.toHaveBeenCalled();
-    await click('Send back to the queue');
+    await click('Tell the dispatcher');
     expect(api.incompleteJob).not.toHaveBeenCalled();
     expect(host.textContent).toContain('Say what went wrong.');
   });
 
   it('sends the reason, drops the job from the list and says where it went', async () => {
     api.fetchMyJobs.mockResolvedValue([job(1, 'ongoing'), job(2, 'assigned')]);
-    api.incompleteJob.mockResolvedValue(job(1, 'unassigned'));
+    api.incompleteJob.mockResolvedValue(job(1, 'incomplete'));
     await mount();
     api.fetchMyJobs.mockResolvedValue([job(2, 'assigned')]); // the server after the tap
     await click('Couldn’t finish');
@@ -180,7 +182,7 @@ describe('TechnicianHome', () => {
     expect(api.incompleteJob).toHaveBeenCalledWith(1, 'No access to the roof');
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     expect(host.querySelector('#job-1')).toBeNull();
-    expect(host.textContent).toContain('Sent back to the dispatcher’s queue.');
+    expect(host.textContent).toContain('Reported. The dispatcher has been told.');
   });
 
   it('a refused second arrival shows the message and reloads the truth', async () => {
@@ -222,5 +224,23 @@ describe('TechnicianHome', () => {
     const links = [...card(1).querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(links[0]).toContain('https://www.google.com/maps/dir/');
     expect(links[1]).toBe('tel:5125550100');
+  });
+
+  it('“This job can’t be done” asks for a reason and sends it as not viable', async () => {
+    api.fetchMyJobs.mockResolvedValue([job(1, 'ongoing'), job(2, 'assigned')]);
+    api.notViableJob.mockResolvedValue(job(1, 'incomplete'));
+    await mount();
+    await click('This job can’t be done');
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain('reported to the dispatcher as not possible');
+    const field = host.querySelector('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'Wrong address');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(api.notViableJob).toHaveBeenCalledWith(1, 'Wrong address');
+    expect(api.incompleteJob).not.toHaveBeenCalled();
   });
 });

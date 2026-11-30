@@ -116,6 +116,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: ''
+  /api/dashboard/:
+    get:
+      operationId: dashboard_retrieve
+      description: 'GET /dashboard/?date=: the day at a glance (counts, who is busy,
+        what needs a look).'
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: week_from
+        schema:
+          type: string
+          format: date
+      tags:
+      - dashboard
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
   /api/geocode/lookup/:
     post:
       operationId: geocode_lookup_create
@@ -160,6 +187,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/job-categories/:
+    get:
+      operationId: job_categories_list
+      description: Each category, with the skills that may do a major job and a minor
+        one (ADR-034).
+      tags:
+      - job-categories
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobCategoryInfo'
+          description: ''
   /api/jobs/:
     get:
       operationId: jobs_list
@@ -179,6 +224,11 @@ paths:
           type: string
           format: date
       - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 100
+      - in: query
         name: status
         schema:
           type: array
@@ -189,7 +239,6 @@ paths:
             - ongoing
             - completed
             - incomplete
-            - failed
             - canceled
             type: string
             description: |-
@@ -198,7 +247,6 @@ paths:
               * `ongoing` - Ongoing
               * `completed` - Completed
               * `incomplete` - Incomplete
-              * `failed` - Failed
               * `canceled` - Canceled
       - in: query
         name: technician
@@ -340,6 +388,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/JobDetail'
           description: ''
+  /api/jobs/{id}/available-slots/:
+    get:
+      operationId: jobs_available_slots_list
+      description: 'When this job could be booked: the earliest start per technician
+        per day (ADR-032).'
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+        description: 1 to 14
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this job.
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - jobs
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAvailableSlotList'
+          description: ''
   /api/jobs/{id}/cancel/:
     post:
       operationId: jobs_cancel_create
@@ -375,6 +457,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/JobDetail'
+          description: ''
+  /api/jobs/{id}/force-assign/:
+    post:
+      operationId: jobs_force_assign_create
+      description: |-
+        Give an urgent job to a chosen technician now, sending back the jobs they have
+        not started that stand in the way (ADR-029). `dry_run` only reports them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this job.
+        required: true
+      tags:
+      - jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobForceAssign'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobForceAssign'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobForceAssign'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForceAssignResult'
           description: ''
   /api/jobs/{id}/location/:
     post:
@@ -494,6 +612,11 @@ paths:
           type: string
           format: date
       - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 100
+      - in: query
         name: status
         schema:
           type: array
@@ -504,7 +627,6 @@ paths:
             - ongoing
             - completed
             - incomplete
-            - failed
             - canceled
             type: string
             description: |-
@@ -513,7 +635,6 @@ paths:
               * `ongoing` - Ongoing
               * `completed` - Completed
               * `incomplete` - Incomplete
-              * `failed` - Failed
               * `canceled` - Canceled
       - in: query
         name: technician
@@ -533,6 +654,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/MapJobs'
           description: ''
+  /api/notifications/:
+    get:
+      operationId: notifications_retrieve
+      description: 'GET /notifications/: what technicians did in the field, grouped
+        by job.'
+      tags:
+      - notifications
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notifications'
+          description: ''
+  /api/notifications/read/:
+    post:
+      operationId: notifications_read_create
+      description: 'POST /notifications/read/: the bell''s red dot goes away (the
+        list stays).'
+      tags:
+      - notifications
+      security:
+      - sessionAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/organization/:
     get:
       operationId: organization_retrieve
@@ -633,10 +782,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/ScheduleResult'
           description: ''
+  /api/schedule/metrics/:
+    get:
+      operationId: schedule_metrics_retrieve
+      description: |-
+        GET /schedule/metrics/?date=: the day's plan next to a round-robin baseline.
+
+        Reads only. Same jobs, same technicians, timed the same way (ADR-030).
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      tags:
+      - schedule
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayMetrics'
+          description: ''
   /api/skills/:
     get:
       operationId: skills_list
-      description: API endpoint that allows skills to be viewed or created.
+      description: The preset skills plus this organization's own; POST adds one of
+        its own (ADR-035).
       tags:
       - skills
       security:
@@ -649,6 +823,39 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Skill'
+          description: ''
+    post:
+      operationId: skills_create
+      description: Add a skill. A name that already exists (any case) returns that
+        skill with 200.
+      tags:
+      - skills
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SkillCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SkillCreate'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
           description: ''
   /api/technician/me/jobs/:
     get:
@@ -727,6 +934,41 @@ paths:
       description: |-
         POST /technician/me/jobs/{id}/<action>/. Repeating it answers 200 (the job as
         it is now), a job in the wrong state 409, and a job that is not theirs 404.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - technician
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TechnicianIncomplete'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TechnicianIncomplete'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TechnicianIncomplete'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicianJob'
+          description: ''
+  /api/technician/me/jobs/{id}/not-viable/:
+    post:
+      operationId: technician_me_jobs_not_viable_create
+      description: |-
+        The job cannot be done at all (not just "ran out of time"). Same outcome, Incomplete,
+        with the reason marked "Not viable" so the dispatcher can tell and cancel it.
       parameters:
       - in: path
         name: id
@@ -1005,16 +1247,58 @@ paths:
           description: No response body
 components:
   schemas:
+    AvailableSlot:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        technician_id:
+          type: integer
+        technician:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+      required:
+      - date
+      - end
+      - start
+      - technician
+      - technician_id
     CategoryEnum:
       enum:
       - hvac
       - electrical
       - appliance
+      - handyman
+      - plumbing
+      - roofing
+      - locksmith
+      - painting
+      - landscaping
+      - tree_service
+      - cleaning
+      - movers
+      - other
       type: string
       description: |-
-        * `hvac` - HVAC
-        * `electrical` - Electrical
-        * `appliance` - Appliance repair
+        * `hvac` - Heating & Air Conditioning
+        * `electrical` - Electricians
+        * `appliance` - Appliances and Repair
+        * `handyman` - Contractors & Handymen
+        * `plumbing` - Plumbers
+        * `roofing` - Roofing
+        * `locksmith` - Locksmiths
+        * `painting` - Painters
+        * `landscaping` - Landscaping
+        * `tree_service` - Tree Services
+        * `cleaning` - Home Cleaning
+        * `movers` - Movers
+        * `other` - Other work
     ChangePassword:
       type: object
       properties:
@@ -1027,6 +1311,146 @@ components:
       required:
       - current_password
       - new_password
+    ComplexityEnum:
+      enum:
+      - minor
+      - major
+      type: string
+      description: |-
+        * `minor` - Minor
+        * `major` - Major
+    Dashboard:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        total:
+          type: integer
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+        urgent_waiting:
+          type: integer
+        technicians:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardTechnician'
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardAttention'
+        week:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardDay'
+      required:
+      - attention
+      - counts
+      - date
+      - technicians
+      - total
+      - urgent_waiting
+      - week
+    DashboardAttention:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        customer_name:
+          type: string
+      required:
+      - customer_name
+      - id
+      - priority
+      - status
+      - title
+    DashboardDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        jobs:
+          type: integer
+        unassigned:
+          type: integer
+      required:
+      - date
+      - jobs
+      - unassigned
+    DashboardTechnician:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        jobs:
+          type: integer
+        done:
+          type: integer
+        minutes:
+          type: integer
+      required:
+      - done
+      - id
+      - jobs
+      - minutes
+      - name
+    DayMetrics:
+      type: object
+      properties:
+        plan_date:
+          type: string
+          format: date
+        jobs:
+          type: integer
+        in_queue:
+          type: integer
+        plan:
+          $ref: '#/components/schemas/PlanMetrics'
+        baseline:
+          $ref: '#/components/schemas/PlanMetrics'
+      required:
+      - baseline
+      - in_queue
+      - jobs
+      - plan
+      - plan_date
+    ForceAssignResult:
+      type: object
+      properties:
+        job:
+          $ref: '#/components/schemas/JobDetail'
+        bumped_job_ids:
+          type: array
+          items:
+            type: integer
+        estimated_arrival:
+          type: string
+          format: date-time
+        sla_label:
+          type: string
+        slack_minutes:
+          type: number
+          format: double
+        dry_run:
+          type: boolean
+      required:
+      - bumped_job_ids
+      - dry_run
+      - estimated_arrival
+      - job
+      - sla_label
+      - slack_minutes
     GeocodeLookup:
       type: object
       properties:
@@ -1102,6 +1526,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/CategoryEnum'
           readOnly: true
+        complexity:
+          allOf:
+          - $ref: '#/components/schemas/ComplexityEnum'
+          readOnly: true
         is_urgent:
           type: boolean
           readOnly: true
@@ -1147,6 +1575,7 @@ components:
       required:
       - address
       - category
+      - complexity
       - customer_name
       - geocode_status
       - id
@@ -1195,6 +1624,26 @@ components:
           maxLength: 500
       required:
       - reason
+    JobCategoryInfo:
+      type: object
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+        major_skill_ids:
+          type: array
+          items:
+            type: integer
+        minor_skill_ids:
+          type: array
+          items:
+            type: integer
+      required:
+      - label
+      - major_skill_ids
+      - minor_skill_ids
+      - value
     JobCreate:
       type: object
       description: POST /jobs/. No organization, status, technician, version or lat/lng.
@@ -1217,6 +1666,8 @@ components:
             maxLength: 0
         category:
           $ref: '#/components/schemas/CategoryEnum'
+        complexity:
+          $ref: '#/components/schemas/ComplexityEnum'
         is_urgent:
           type: boolean
         priority:
@@ -1277,6 +1728,10 @@ components:
         category:
           allOf:
           - $ref: '#/components/schemas/CategoryEnum'
+          readOnly: true
+        complexity:
+          allOf:
+          - $ref: '#/components/schemas/ComplexityEnum'
           readOnly: true
         is_urgent:
           type: boolean
@@ -1361,6 +1816,7 @@ components:
       - acceptable_skills
       - address
       - category
+      - complexity
       - created_at
       - customer_name
       - customer_phone
@@ -1382,6 +1838,23 @@ components:
       - status
       - technician
       - title
+      - version
+    JobForceAssign:
+      type: object
+      description: POST /jobs/{id}/force-assign/. `dry_run` asks what would be bumped,
+        and writes nothing.
+      properties:
+        technician_id:
+          type: integer
+          minimum: 1
+        version:
+          type: integer
+          minimum: 1
+        dry_run:
+          type: boolean
+          default: false
+      required:
+      - technician_id
       - version
     JobHistory:
       type: object
@@ -1455,7 +1928,6 @@ components:
       - ongoing
       - completed
       - incomplete
-      - failed
       - canceled
       type: string
       description: |-
@@ -1464,7 +1936,6 @@ components:
         * `ongoing` - Ongoing
         * `completed` - Completed
         * `incomplete` - Incomplete
-        * `failed` - Failed
         * `canceled` - Canceled
     JobTechnician:
       type: object
@@ -1508,8 +1979,11 @@ components:
       - password
     MapJob:
       type: object
-      description: 'One pin. Deliberately thin: the map polls this, so no text, no
-        history.'
+      description: |-
+        One pin. Deliberately thin: the map polls this, so no text, no history.
+
+        `sequence_position` is the stop number on the technician's day; the map joins the
+        stops of one technician and day, in this order, into a route line.
       properties:
         id:
           type: integer
@@ -1535,11 +2009,22 @@ components:
         is_urgent:
           type: boolean
           readOnly: true
+        scheduled_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        sequence_position:
+          type: integer
+          readOnly: true
+          nullable: true
       required:
       - id
       - is_urgent
       - lat
       - lng
+      - scheduled_date
+      - sequence_position
       - status
       - technician_id
     MapJobs:
@@ -1554,6 +2039,56 @@ components:
       required:
       - results
       - truncated
+    NotificationGroup:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        job_title:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationItem'
+      required:
+      - items
+      - job_id
+      - job_title
+    NotificationItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        kind:
+          type: string
+        technician:
+          type: string
+        reason:
+          type: string
+        at:
+          type: string
+          format: date-time
+        unread:
+          type: boolean
+      required:
+      - at
+      - id
+      - kind
+      - reason
+      - technician
+      - unread
+    Notifications:
+      type: object
+      properties:
+        unread:
+          type: integer
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationGroup'
+      required:
+      - groups
+      - unread
     Organization:
       type: object
       properties:
@@ -1638,6 +2173,29 @@ components:
       required:
       - id
       - name
+    PaginatedAvailableSlotList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailableSlot'
     PaginatedJobList:
       type: object
       required:
@@ -1707,6 +2265,8 @@ components:
             maxLength: 0
         category:
           $ref: '#/components/schemas/CategoryEnum'
+        complexity:
+          $ref: '#/components/schemas/ComplexityEnum'
         is_urgent:
           type: boolean
         priority:
@@ -1844,6 +2404,35 @@ components:
       description: |-
         * `planner` - planner
         * `manual` - manual
+    PlanMetrics:
+      type: object
+      properties:
+        jobs:
+          type: integer
+        unplaced:
+          type: integer
+        sla_breaches:
+          type: integer
+        late_minutes:
+          type: integer
+        travel_miles:
+          type: number
+          format: double
+        min_jobs:
+          type: integer
+        max_jobs:
+          type: integer
+        workload_spread:
+          type: integer
+      required:
+      - jobs
+      - late_minutes
+      - max_jobs
+      - min_jobs
+      - sla_breaches
+      - travel_miles
+      - unplaced
+      - workload_spread
     PlanReason:
       type: object
       description: 'One structured reason: a code and the numbers behind it.'
@@ -1987,12 +2576,18 @@ components:
           readOnly: true
         name:
           type: string
-          maxLength: 100
+          readOnly: true
         description:
           type: string
+          readOnly: true
           nullable: true
+        is_custom:
+          type: boolean
+          readOnly: true
       required:
+      - description
       - id
+      - is_custom
       - name
     SkillBrief:
       type: object
@@ -2005,6 +2600,14 @@ components:
           readOnly: true
       required:
       - id
+      - name
+    SkillCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+      required:
       - name
     SkippedJob:
       type: object

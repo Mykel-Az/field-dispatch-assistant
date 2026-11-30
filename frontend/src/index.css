@@ -58,6 +58,94 @@
   --st-canceled-pin: #64748b; /* slate */
 }
 
+/*
+ * Dark theme: the same variables, new values (every text pair is at least 4.5:1,
+ * input borders 3:1; checked with a script, see docs/design-and-testing.md).
+ * It applies when the person chose it (data-theme="dark", set by shared/theme.ts),
+ * or when they have not chosen and the system prefers dark. The two blocks must stay
+ * identical.
+ */
+:root[data-theme='dark'] {
+  /* surfaces and text */
+  --canvas: #181613;
+  --surface: #211e1a;
+  --line: #36312a;
+  --line-strong: #8f8678; /* input borders: 4.7:1 against the surface */
+  --ink: #d9d3c9;
+  --ink-muted: #a39b8f;
+
+  /* brand */
+  --brand: #4db6a6;
+  --brand-hover: #6cc8ba;
+  --brand-soft: #1a3330;
+  --brand-ink: #93d8cc;
+  --on-brand: #0b1f1d;
+
+  /* feedback */
+  --danger: #e48b85;
+  --danger-soft: #34201f;
+  --warn-soft: #33281a;
+  --warn-ink: #e3c26a;
+
+  /* job status badges (the map pins keep their colours: they sit on light map tiles) */
+  --st-unassigned-soft: #35261a;
+  --st-unassigned: #e6ad78;
+  --st-assigned-soft: #1c2840;
+  --st-assigned: #93b6e6;
+  --st-ongoing-soft: #2a2340;
+  --st-ongoing: #b8abe6;
+  --st-completed-soft: #1b3024;
+  --st-completed: #86cfa2;
+  --st-incomplete-soft: #332f1a;
+  --st-incomplete: #dccb6e;
+  --st-failed-soft: #36201f;
+  --st-failed: #e4a09b;
+  --st-canceled-soft: #26292e;
+  --st-canceled: #b9c0ca;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    /* surfaces and text */
+    --canvas: #181613;
+    --surface: #211e1a;
+    --line: #36312a;
+    --line-strong: #8f8678; /* input borders: 4.7:1 against the surface */
+    --ink: #d9d3c9;
+    --ink-muted: #a39b8f;
+
+    /* brand */
+    --brand: #4db6a6;
+    --brand-hover: #6cc8ba;
+    --brand-soft: #1a3330;
+    --brand-ink: #93d8cc;
+    --on-brand: #0b1f1d;
+
+    /* feedback */
+    --danger: #e48b85;
+    --danger-soft: #34201f;
+    --warn-soft: #33281a;
+    --warn-ink: #e3c26a;
+
+    /* job status badges (the map pins keep their colours: they sit on light map tiles) */
+    --st-unassigned-soft: #35261a;
+    --st-unassigned: #e6ad78;
+    --st-assigned-soft: #1c2840;
+    --st-assigned: #93b6e6;
+    --st-ongoing-soft: #2a2340;
+    --st-ongoing: #b8abe6;
+    --st-completed-soft: #1b3024;
+    --st-completed: #86cfa2;
+    --st-incomplete-soft: #332f1a;
+    --st-incomplete: #dccb6e;
+    --st-failed-soft: #36201f;
+    --st-failed: #e4a09b;
+    --st-canceled-soft: #26292e;
+    --st-canceled: #b9c0ca;
+    color-scheme: dark;
+  }
+}
+
 @theme inline {
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
 
@@ -117,5 +205,15 @@ body {
       transform: scale(0.88);
       opacity: 0.55;
     }
+  }
+}
+
+/* The map tiles are light and glare next to the dark theme: dim them a little. */
+:root[data-theme='dark'] .leaflet-tile-pane {
+  filter: brightness(0.82) saturate(0.9);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .leaflet-tile-pane {
+    filter: brightness(0.82) saturate(0.9);
   }
 }

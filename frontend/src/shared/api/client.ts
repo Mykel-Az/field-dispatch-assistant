@@ -10,6 +10,9 @@ import type {
   Organization,
   Page,
   RegisterInput,
+  Dashboard,
+  DayMetrics,
+  JobCategoryInfo,
   ScheduleResult,
   User,
   Technician,
@@ -22,6 +25,10 @@ export type Health = components['schemas']['Health'];
 
 export const checkHealth = () => get<Health>('/health/');
 export const fetchSkills = () => get<Skill[]>('/skills/');
+/** Add a skill of this organization's own; a name that exists (any case) returns that skill. */
+export const createSkill = (name: string) => post<Skill>('/skills/', { name });
+/** Each category with the skills that may do a major job and a minor one (ADR-034). */
+export const fetchJobCategories = () => get<JobCategoryInfo[]>('/job-categories/');
 
 // --- auth ---
 export const fetchMe = () => get<User>('/auth/me/', { skipUnauthorizedHandler: true });
@@ -64,6 +71,19 @@ export const updateTechnician = (id: number, input: TechnicianUpdate) =>
 export const fetchSchedule = (date?: string) =>
   get<ScheduleResult>(`/schedule/${date ? `?date=${encodeURIComponent(date)}` : ''}`);
 
+/** The day's plan measured against a naive round-robin on the same jobs (ADR-030). */
+/** The day at a glance for the dashboard (default: today on the organization's clock). */
+export const fetchDashboard = (date?: string, weekFrom?: string) => {
+  const query = new URLSearchParams();
+  if (date) query.set('date', date);
+  if (weekFrom) query.set('week_from', weekFrom);
+  const text = query.toString();
+  return get<Dashboard>(`/dashboard/${text ? `?${text}` : ''}`);
+};
+
+export const fetchScheduleMetrics = (date?: string) =>
+  get<DayMetrics>(`/schedule/metrics/${date ? `?date=${encodeURIComponent(date)}` : ''}`);
+
 /** Plan the unassigned jobs of one day (default: today on the organization's clock). */
 export const generateSchedule = (date?: string, replan = false) =>
   post<ScheduleResult>('/schedule/generate/', {
@@ -89,6 +109,15 @@ export const assignJob = (id: number, technicianId: number, version: number) =>
 export const unassignJob = (id: number, version: number) =>
   post<JobDetail>(`/jobs/${id}/unassign/`, { version });
 
+/** What force-assigning an urgent job did (or, with `dry_run`, would do). */
+export type ForceAssignResult = components['schemas']['ForceAssignResult'];
+export const forceAssignJob = (id: number, technicianId: number, version: number, dryRun = false) =>
+  post<ForceAssignResult>(`/jobs/${id}/force-assign/`, {
+    technician_id: technicianId,
+    version,
+    dry_run: dryRun,
+  });
+
 // --- the technician's own day (technician role only) ---
 /** My jobs for a day in visiting order (default: today on the organization's clock). */
 export const fetchMyJobs = (date?: string) =>
@@ -97,9 +126,12 @@ export const fetchMyJobs = (date?: string) =>
 export const arriveJob = (id: number) => post<TechnicianJob>(`/technician/me/jobs/${id}/arrive/`);
 export const completeJob = (id: number) =>
   post<TechnicianJob>(`/technician/me/jobs/${id}/complete/`);
-/** Could not finish: needs a reason, and the job goes back to the dispatcher's queue. */
+/** Could not finish: needs a reason. The job becomes Incomplete and the dispatcher is told. */
 export const incompleteJob = (id: number, reason: string) =>
   post<TechnicianJob>(`/technician/me/jobs/${id}/incomplete/`, { reason });
+/** The job cannot be done at all (wrong address, refused, not as described). Also Incomplete. */
+export const notViableJob = (id: number, reason: string) =>
+  post<TechnicianJob>(`/technician/me/jobs/${id}/not-viable/`, { reason });
 
 export interface AddressCheck {
   status: 'ok' | 'approximate' | 'failed' | 'pending' | 'manual';
@@ -121,9 +153,19 @@ export interface MapPin {
   status: string;
   technician_id: number | null;
   is_urgent: boolean;
+  /** The day the job is planned for, YYYY-MM-DD on the organization's clock. */
+  scheduled_date: string;
+  /** Stop number on the technician's day; null until the planner has placed the job. */
+  sequence_position: number | null;
 }
 export const fetchMapJobs = (filters: JobFilterValues = NO_FILTERS) => {
   const params = filterQuery(filters);
   const qs = params.toString();
   return get<{ results: MapPin[]; truncated: boolean }>(`/map/jobs/${qs ? `?${qs}` : ''}`);
 };
+
+// --- Notifications (ADR-043): what technicians did in the field, for dispatchers ---
+export type Notifications = components['schemas']['Notifications'];
+export type NotificationGroup = components['schemas']['NotificationGroup'];
+export const fetchNotifications = () => get<Notifications>('/notifications/');
+export const markNotificationsRead = () => post<void>('/notifications/read/', {});

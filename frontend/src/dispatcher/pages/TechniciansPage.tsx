@@ -12,6 +12,7 @@ import {
   StackedTable,
 } from '../../shared/components/StackedTable';
 import { ui } from '../../shared/ui';
+import Dialog from '../../shared/components/Dialog';
 import TechnicianForm from '../components/TechnicianForm';
 
 const hhmm = (t: string) => t.slice(0, 5);
@@ -53,22 +54,27 @@ export default function TechniciansPage() {
     <section className={ui.card}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Technicians</h1>
-        {canManage && formFor === undefined && (
+        {canManage && (
           <button className={ui.btn} onClick={() => setFormFor(null)}>Add technician</button>
         )}
       </div>
 
       {formFor !== undefined && (
-        <TechnicianForm
-          // a new key resets the form's state when switching between technicians
-          key={formFor?.id ?? 'new'}
-          technician={formFor ?? undefined}
-          onCancel={() => setFormFor(undefined)}
-          onDone={() => {
-            setFormFor(undefined);
-            void load();
-          }}
-        />
+        <Dialog
+          title={formFor ? `Edit ${formFor.user.full_name}` : 'Add a technician'}
+          onClose={() => setFormFor(undefined)}
+        >
+          <TechnicianForm
+            // a new key resets the form's state when switching between technicians
+            key={formFor?.id ?? 'new'}
+            technician={formFor ?? undefined}
+            onCancel={() => setFormFor(undefined)}
+            onDone={() => {
+              setFormFor(undefined);
+              void load();
+            }}
+          />
+        </Dialog>
       )}
 
       {loadError && <p role="alert" className={ui.error}>{loadError}</p>}

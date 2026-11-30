@@ -13,11 +13,22 @@ describe('job filters', () => {
       statuses: ['assigned', 'ongoing'],
       date: '2026-11-02',
       technicians: ['3', '5'],
+      search: '  boiler ',
     });
     expect(next.getAll('status')).toEqual(['assigned', 'ongoing']);
     expect(next.get('scheduled_date')).toBe('2026-11-02');
     expect(next.get('page')).toBe('3');
     expect(next.getAll('technician')).toEqual(['3', '5']);
+    expect(next.get('search')).toBe('boiler');
+  });
+
+  it('reads, drops and counts a title search', () => {
+    expect(readFilters(new URLSearchParams('search=boiler')).search).toBe('boiler');
+    const f = { ...NO_FILTERS, search: 'boiler' };
+    expect(hasFilters(f)).toBe(true);
+    expect(hasFilters({ ...NO_FILTERS, search: '   ' })).toBe(false);
+    expect(filterQuery(f).get('search')).toBe('boiler');
+    expect(writeFilters(new URLSearchParams('search=old'), NO_FILTERS).has('search')).toBe(false);
   });
 
   it('builds an empty query for no filters', () => {
@@ -32,8 +43,8 @@ describe('job filters', () => {
   });
 
   it('toggles a status on and off', () => {
-    const on = toggleStatus(NO_FILTERS, 'failed');
-    expect(on.statuses).toEqual(['failed']);
-    expect(toggleStatus(on, 'failed').statuses).toEqual([]);
+    const on = toggleStatus(NO_FILTERS, 'incomplete');
+    expect(on.statuses).toEqual(['incomplete']);
+    expect(toggleStatus(on, 'incomplete').statuses).toEqual([]);
   });
 });

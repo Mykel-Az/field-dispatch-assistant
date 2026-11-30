@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   createJob,
   fetchOrganization,
+  fetchJobCategories,
   fetchSkills,
   lookupAddress,
   pinJob,
@@ -10,11 +11,16 @@ import {
   type Skill,
 } from '../../shared/api/client';
 import { ApiError } from '../../shared/api/http';
+import NewWorkType from './NewWorkType';
+import SkillPicker from './SkillPicker';
+import { withSkill } from './withSkill';
 import {
   CATEGORY_DEFAULT_MINUTES,
-  CATEGORY_DEFAULT_SKILL,
+  COMPLEXITY_LABEL,
   CATEGORY_LABEL,
   type JobCategory,
+  type JobCategoryInfo,
+  type JobComplexity,
   type JobCreateInput,
   type JobDetail,
   type JobPriority,
@@ -24,23 +30,45 @@ import { timezoneLabel } from '../../shared/api/models';
 import { useOrgTimezone } from '../../shared/useOrgTimezone';
 import PinMap, { type LatLng } from '../../shared/map/PinMap';
 import { notifyJobsChanged } from '../../shared/usePolling';
+import { focusFirstInvalid, listOf } from '../../shared/formErrors';
 import { ui } from '../../shared/ui';
+import { durationText } from '../../shared/duration';
 
 const ZIP = /^\d{5}(-\d{4})?$/;
 // A ZIP typed at the end of the address ("... Austin, TX 78701") is picked up automatically.
 const TRAILING_ZIP = /\b(\d{5}(?:-\d{4})?)\s*$/;
 
 /** The job's title is the first line of the problem, so the dispatcher types it once. */
-function deriveTitle(description: string, category: JobCategory): string {
+function deriveTitle(description: string, typeLabel: string): string {
   const first = description.trim().split(/\n|(?<=[.!?])\s/)[0] ?? '';
-  if (first === '') return `${CATEGORY_LABEL[category]} job`;
+  if (first === '') return `${typeLabel} job`;
   if (first.length <= 70) return first;
   return first.slice(0, 70).replace(/\s+\S*$/, '') + '…';
 }
 
+const typeButton = (on: boolean) =>
+  `min-h-11 rounded-full border-[1.5px] px-4 text-sm font-semibold ${
+    on ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line-strong bg-surface hover:bg-canvas'
+  }`;
+
+// Where each field sits on the form, top to bottom, and what the person calls it.
+const FIELDS: [string, string][] = [
+  ['customer_name', 'Name'],
+  ['description', 'Problem'],
+  ['title', 'Title'],
+  ['address', 'Address'],
+  ['postal_code', 'ZIP code'],
+  ['slot_start', 'Day'],
+  ['slot_end', 'Time'],
+  ['any_time_on', 'Day'],
+  ['estimated_duration_minutes', 'Time needed'],
+  ['skill_ids', 'Skills'],
+];
+
 const hhmm = (t: string | null | undefined, fallback: string) =>
   t ? t.slice(0, 5) : fallback;
-const CATEGORIES = Object.keys(CATEGORY_LABEL) as JobCategory[];
+// "other" is not a button of its own: kinds of work the organization added are listed after these.
+const CATEGORIES = (Object.keys(CATEGORY_LABEL) as JobCategory[]).filter((c) => c !== 'other');
 const PRIORITIES: { value: JobPriority; label: string }[] = [
   { value: 'low', label: 'Low' },
   { value: 'normal', label: 'Normal' },
@@ -66,6 +94,8 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
   const end = job?.slot_end ? splitLocal(job.slot_end) : null;
 
   const [skills, setSkills] = useState<Skill[]>([]);
+  const [categoryInfo, setCategoryInfo] = useState<JobCategoryInfo[]>([]);
+  const [complexity, setComplexity] = useState<JobComplexity>(job?.complexity ?? 'major');
   const [office, setOffice] = useState<LatLng | null>(null);
   const [titleText, setTitleText] = useState(job?.title ?? '');
   const [customerName, setCustomerName] = useState(job?.customer_name ?? '');
@@ -73,6 +103,11 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
   const [category, setCategory] = useState<JobCategory>(
     job?.category ?? 'hvac',
   );
+  // A kind of work the organization added (category "other"): the skill that names it.
+  const [customSkillId, setCustomSkillId] = useState<number | null>(
+    job?.category === 'other' ? (job.acceptable_skills[0]?.id ?? null) : null,
+  );
+  const [addingType, setAddingType] = useState(false);
   const [description, setDescription] = useState(job?.description ?? '');
   const [address, setAddress] = useState(job?.address ?? '');
   const [postalCode, setPostalCode] = useState(job?.postal_code ?? '');
@@ -95,6 +130,8 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     job?.acceptable_skills.map((s) => s.id) ?? [],
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -102,6 +139,9 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     fetchSkills()
       .then(setSkills)
       .catch(() => setSkills([]));
+    fetchJobCategories()
+      .then(setCategoryInfo)
+      .catch(() => setCategoryInfo([])); // the chips then start empty: pick them by hand
     fetchOrganization()
       .then((o) => {
         setHours({ from: hhmm(o.work_start, '08:00'), to: hhmm(o.work_end, '17:00') });
@@ -142,20 +182,48 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
   const minutes =
     duration !== '' ? duration : String(CATEGORY_DEFAULT_MINUTES[category]);
 
-  const categoryDefaults = skills
-    .filter((s) => s.name === CATEGORY_DEFAULT_SKILL[category])
-    .map((s) => s.id);
+  // Until the chips are touched, the skills follow the category and whether the job is minor
+  // (the specialist and its helpers) or major (the specialist only): the server's rule table.
+  const info = categoryInfo.find((c) => c.value === category);
+  const categoryDefaults = (complexity === 'minor' ? info?.minor_skill_ids : info?.major_skill_ids) ?? [];
   const skillIds = skillsTouched ? pickedSkills : categoryDefaults;
 
-  function toggleSkill(id: number, on: boolean) {
+  const typeLabel =
+    category === 'other'
+      ? (skills.find((x) => x.id === customSkillId)?.name ?? CATEGORY_LABEL.other)
+      : CATEGORY_LABEL[category];
+  // Kinds of work the organization added (and the one this job already has, if any).
+  const customTypes = skills.filter((x) => x.is_custom || x.id === customSkillId);
+
+  function pickTrade(c: JobCategory) {
+    if (category === 'other') {
+      // leaving a custom kind of work: the skills go back to following the trade
+      const rule = categoryInfo.find((i) => i.value === c);
+      setSkillsTouched(editing);
+      setPickedSkills((complexity === 'minor' ? rule?.minor_skill_ids : rule?.major_skill_ids) ?? []);
+    }
+    setCategory(c);
+    setCustomSkillId(null);
+    setAddingType(false);
+  }
+
+  function pickCustom(skill: Skill) {
+    setCategory('other');
+    setCustomSkillId(skill.id);
+    setComplexity('major'); // helpers only exist for the preset trades
     setSkillsTouched(true);
-    setPickedSkills(on ? [...skillIds, id] : skillIds.filter((x) => x !== id));
+    setPickedSkills([skill.id]);
+    setAddingType(false);
   }
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
+    if (!customerName.trim()) found.customer_name = 'Enter the customer’s name.';
+    if (!description.trim()) found.description = 'Describe the problem in a sentence.';
+    if (editing && !titleText.trim()) found.title = 'Enter a title.';
     if (!locked) {
-      if (!ZIP.test(zip)) found.postal_code = 'Add the ZIP code, like 12345.';
+      if (!address.trim()) found.address = 'Enter the address.';
+      if (address.trim() && !ZIP.test(zip)) found.postal_code = 'Add the ZIP code, like 12345.';
       if (!urgent) {
         if (!slotDate) found.slot_start = 'Pick the day.';
         else if (!anyTime && slotEnd <= slotStart)
@@ -171,9 +239,14 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
     const problems = validate();
     setErrors(problems);
     setConflict(false);
-    if (Object.keys(problems).length > 0) return;
+    if (Object.keys(problems).length > 0) {
+      // The skills and time sit in a closed block: open it so the message can be seen.
+      if (problems.skill_ids || problems.estimated_duration_minutes) setMoreOpen(true);
+      setTimeout(() => focusFirstInvalid(formRef.current), 0);
+      return;
+    }
 
-    const title = editing ? titleText : deriveTitle(description, category);
+    const title = editing ? titleText : deriveTitle(description, typeLabel);
     const phone = customerPhone.trim() === '' ? null : customerPhone.trim();
     const slot = urgent
       ? { slot_start: null, slot_end: null }
@@ -195,6 +268,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
           customer_name: customerName,
           customer_phone: phone,
           category,
+          complexity,
           priority, // not a plan field: it can change on a planned job
           ...(locked
             ? {}
@@ -214,6 +288,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
           customer_name: customerName,
           customer_phone: phone,
           category,
+          complexity,
           is_urgent: urgent,
           priority,
           address,
@@ -237,11 +312,14 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
       onSaved(saved);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) setConflict(true);
+      const fields = err instanceof ApiError ? err.fieldErrors : {};
       setErrors(
         err instanceof ApiError
-          ? { ...err.fieldErrors, _: err.message }
+          ? { ...fields, _: err.message }
           : { _: 'Could not reach the server.' },
       );
+      if (fields.skill_ids || fields.estimated_duration_minutes) setMoreOpen(true);
+      setTimeout(() => focusFirstInvalid(formRef.current), 0);
     } finally {
       setBusy(false);
     }
@@ -252,7 +330,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
   const showSummary = errors._ && !Object.keys(errors).some((k) => k !== '_');
 
   return (
-    <form onSubmit={onSubmit} className={ui.form} noValidate>
+    <form ref={formRef} onSubmit={onSubmit} className={ui.form} noValidate>
       {locked && (
         <p className={ui.notice}>
           This job is already planned, so its address, time and skills are
@@ -267,6 +345,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
             <input
               className={ui.input}
               value={customerName}
+              aria-invalid={errors.customer_name ? true : undefined}
               onChange={(e) => setCustomerName(e.target.value)}
               maxLength={50}
               required
@@ -303,24 +382,79 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
               type="button"
               role="radio"
               aria-checked={category === c}
-              onClick={() => setCategory(c)}
-              className={`min-h-11 rounded-full border-[1.5px] px-4 text-sm font-semibold ${
-                category === c
-                  ? 'border-brand bg-brand-soft text-brand-ink'
-                  : 'border-line-strong bg-surface hover:bg-canvas'
-              }`}
+              onClick={() => pickTrade(c)}
+              className={typeButton(category === c)}
             >
               {CATEGORY_LABEL[c]}
             </button>
           ))}
+          {customTypes.map((skill) => (
+            <button
+              key={skill.id}
+              type="button"
+              role="radio"
+              aria-checked={category === 'other' && customSkillId === skill.id}
+              onClick={() => pickCustom(skill)}
+              className={typeButton(category === 'other' && customSkillId === skill.id)}
+            >
+              {skill.name}
+            </button>
+          ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={addingType}
+            disabled={locked}
+            onClick={() => setAddingType((on) => !on)}
+            className={typeButton(addingType)}
+          >
+            Something else…
+          </button>
         </div>
+        {addingType && (
+          <NewWorkType
+            onAdded={(skill) => {
+              setSkills((list) => withSkill(list, skill));
+              pickCustom(skill);
+            }}
+          />
+        )}
         {fieldError('category')}
+        <div
+          role="radiogroup"
+          aria-label="How big is the job"
+          hidden={category === 'other'}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span className="text-sm font-medium text-ink-muted">How big is the job?</span>
+          {(['minor', 'major'] as const).map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={complexity === c}
+              onClick={() => setComplexity(c)}
+              className={`min-h-11 rounded-full border-[1.5px] px-4 text-sm font-semibold ${
+                complexity === c
+                  ? 'border-brand bg-brand-soft text-brand-ink'
+                  : 'border-line-strong bg-surface hover:bg-canvas'
+              }`}
+            >
+              {COMPLEXITY_LABEL[c]}
+            </button>
+          ))}
+        </div>
+        <p className={ui.muted}>
+          A minor job can also go to the helper trades (a handyman for a small electrical fix, say);
+          a major one needs the specialist.
+        </p>
         <label className={ui.label}>
           Problem, as the customer describes it
           <textarea
             className={ui.input}
             rows={3}
             value={description}
+            aria-invalid={errors.description ? true : undefined}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="e.g. The AC is blowing warm air since last night"
             required
@@ -333,6 +467,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
             <input
               className={ui.input}
               value={titleText}
+              aria-invalid={errors.title ? true : undefined}
               onChange={(e) => setTitleText(e.target.value)}
               maxLength={100}
               required
@@ -348,6 +483,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
           <input
             className={ui.input}
             value={address}
+            aria-invalid={errors.address ? true : undefined}
             onChange={(e) => setAddress(e.target.value)}
             onBlur={checkAddress}
             maxLength={255}
@@ -364,6 +500,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
             <input
               className={ui.input}
               value={postalCode}
+              aria-invalid={errors.postal_code ? true : undefined}
               onChange={(e) => setPostalCode(e.target.value)}
               onBlur={checkAddress}
               maxLength={10}
@@ -450,6 +587,7 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
                   className={ui.input}
                   type="date"
                   value={slotDate}
+                  aria-invalid={errors.slot_start ? true : undefined}
                   onChange={(e) => setSlotDate(e.target.value)}
                   disabled={locked}
                 />
@@ -524,12 +662,14 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
         {fieldError('priority')}
       </Section>
 
-      <details className="rounded-xl border border-line bg-canvas px-4 py-3">
+      <details
+        open={moreOpen}
+        onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+        className="rounded-xl border border-line bg-canvas px-4 py-3"
+      >
         <summary className="cursor-pointer text-sm font-semibold">
           Set automatically: about{' '}
-          {Number(minutes) >= 60
-            ? `${+(Number(minutes) / 60).toFixed(1)} h`
-            : `${minutes} min`}
+          {durationText(Number(minutes) || 0)}
           ,{' '}
           {skillIds.length === 0
             ? 'no skill chosen'
@@ -552,32 +692,37 @@ export default function JobForm({ job, onSaved, onCancel, onReload }: Props) {
               onChange={(e) => setDuration(e.target.value)}
               disabled={locked}
             />
+            {Number(minutes) >= 60 && (
+              <span className={ui.muted}>That is {durationText(Number(minutes))}.</span>
+            )}
             {fieldError('estimated_duration_minutes')}
           </label>
-          <fieldset className="grid gap-2" disabled={locked}>
-            <legend className="mb-1 text-sm font-medium text-ink-muted">
-              Technicians with these skills can be given the job
-            </legend>
-            <div className="flex flex-wrap gap-2">
-              {skills.map((s) => (
-                <label
-                  key={s.id}
-                  className="flex min-h-9 items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-sm font-medium text-brand-ink"
-                >
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-brand"
-                    checked={skillIds.includes(s.id)}
-                    onChange={(e) => toggleSkill(s.id, e.target.checked)}
-                  />
-                  {s.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <SkillPicker
+            skills={skills}
+            selectedIds={skillIds}
+            invalid={Boolean(errors.skill_ids)}
+            disabled={locked}
+            onChange={(ids) => {
+              setSkillsTouched(true);
+              setPickedSkills(ids);
+            }}
+            onAdded={(skill) => setSkills((list) => withSkill(list, skill))}
+          />
         </div>
       </details>
       {fieldError('skill_ids')}
+
+      {(() => {
+        const bad = FIELDS.filter(([key]) => errors[key]).map(([, label]) => label);
+        return (
+          bad.length > 0 && (
+            <p role="alert" className={`${ui.error} font-semibold`}>
+              {editing ? 'Not saved yet' : 'The job is not created yet'}: check{' '}
+              {listOf([...new Set(bad)])} above.
+            </p>
+          )
+        );
+      })()}
 
       {showSummary && !conflict && (
         <p role="alert" className={ui.error}>

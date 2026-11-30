@@ -238,3 +238,64 @@ def test_the_url_uses_the_cleaned_query():
         "1400 Lavaca St, Ste 100, Austin, TX 78701", "78701"
     )
     assert "Ste" not in url and url.count("78701") == 1
+
+
+# ---- fallback questions -------------------------------------------------------
+def _asks(answers):
+    """A fetch that records each q= and answers from `answers` (default: nothing)."""
+    import urllib.parse
+
+    asked = []
+
+    def fetch(url):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["q"][0]
+        asked.append(q)
+        return answers.get(q, "[]")
+
+    return asked, fetch
+
+
+def test_a_wrong_zip_is_retried_without_it():
+    from geocoding.nominatim import search_attempts
+
+    assert search_attempts("12 Elm St, Austin, TX", "99999") == [
+        "12 Elm St, Austin, TX, 99999",
+        "12 Elm St, Austin, TX",
+        "12 Elm St, 99999",
+        "99999",
+    ]
+    asked, fetch = _asks({"12 Elm St, Austin, TX": fixture("house")})
+    result = NominatimGeocoder(fetch=fetch).geocode("12 Elm St, Austin, TX", "99999")
+    assert result.status == OK
+    assert asked == ["12 Elm St, Austin, TX, 99999", "12 Elm St, Austin, TX"]
+
+
+def test_a_bare_street_is_never_asked_without_a_place():
+    from geocoding.nominatim import search_attempts
+
+    assert search_attempts("12 Elm St", "78702") == ["12 Elm St, 78702", "78702"]
+    assert search_attempts("12 Elm St", "") == ["12 Elm St"]
+
+
+def test_only_the_zip_known_gives_an_approximate_pin():
+    asked, fetch = _asks({"78702": fixture("postcode")})
+    result = NominatimGeocoder(fetch=fetch).geocode("Nowhere Rd 5", "78702")
+    assert result.status == APPROXIMATE
+    assert asked == ["Nowhere Rd 5, 78702", "78702"]
+
+
+def test_nothing_found_after_every_question_is_none_and_each_is_spaced():
+    pauses = []
+    asked, fetch = _asks({})
+    geocoder = NominatimGeocoder(fetch=fetch, pause=lambda: pauses.append(1))
+    assert geocoder.geocode("1 Nowhere Rd, Ghost, TX", "70000") is None
+    assert len(asked) == 4
+    assert len(pauses) == 3  # before every request but the first
+
+
+def test_a_provider_error_stops_the_chain():
+    def fetch(url):
+        raise GeocodingError("down")
+
+    with pytest.raises(GeocodingError):
+        NominatimGeocoder(fetch=fetch, pause=lambda: None).geocode("1 A St, B, TX", "")

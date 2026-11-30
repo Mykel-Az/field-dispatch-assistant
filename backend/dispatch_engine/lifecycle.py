@@ -6,24 +6,23 @@ ASSIGNED = "assigned"
 ONGOING = "ongoing"
 INCOMPLETE = "incomplete"
 COMPLETED = "completed"
-FAILED = "failed"
 CANCELED = "canceled"
 
 # 2. Immutable Transition Definition Maps
 TRANSITIONS: dict[str, frozenset[str]] = {
     UNASSIGNED: frozenset({ASSIGNED, CANCELED}),
     ASSIGNED: frozenset({UNASSIGNED, ONGOING, CANCELED}),
-    ONGOING: frozenset({COMPLETED, INCOMPLETE, FAILED}),
-    INCOMPLETE: frozenset({UNASSIGNED}),
+    ONGOING: frozenset({COMPLETED, INCOMPLETE}),
+    # Rests here until the dispatcher decides: back to the queue, or canceled (ADR-043).
+    INCOMPLETE: frozenset({UNASSIGNED, CANCELED}),
     COMPLETED: frozenset(),
-    FAILED: frozenset(),
     CANCELED: frozenset(),
 }
 
 TERMINAL = frozenset(
     state for state, next_states in TRANSITIONS.items() if not next_states
 )
-REASON_REQUIRED = frozenset({INCOMPLETE, FAILED, CANCELED})
+REASON_REQUIRED = frozenset({INCOMPLETE, CANCELED})
 
 
 # 3. Custom Structural Exceptions

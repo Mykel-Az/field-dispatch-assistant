@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../auth/useAuth';
-import { arriveJob, completeJob, fetchMyJobs, incompleteJob } from '../../shared/api/client';
+import { arriveJob, completeJob, fetchMyJobs, incompleteJob, notViableJob } from '../../shared/api/client';
 import { ApiError } from '../../shared/api/http';
 import type { TechnicianJob } from '../../shared/api/models';
 import { getOrgTimezone } from '../../shared/jobTime';
@@ -27,6 +27,7 @@ export default function TechnicianHome() {
   const [message, setMessage] = useState('');
   const [notice, setNotice] = useState('');
   const [asking, setAsking] = useState<TechnicianJob | null>(null);
+  const [askKind, setAskKind] = useState<'incomplete' | 'not_viable'>('incomplete');
   const [dialogError, setDialogError] = useState('');
   const sending = useRef(false);
 
@@ -66,14 +67,16 @@ export default function TechnicianHome() {
           ? await arriveJob(job.id)
           : action === 'complete'
             ? await completeJob(job.id)
-            : await incompleteJob(job.id, reason);
+            : action === 'incomplete'
+              ? await incompleteJob(job.id, reason)
+              : await notViableJob(job.id, reason);
       setJobs((current) => afterAction(current ?? [], updated));
       setAsking(null);
-      if (action === 'incomplete') setNotice('Sent back to the dispatcher’s queue.');
+      if (action !== 'arrive' && action !== 'complete') setNotice('Reported. The dispatcher has been told.');
       notifyJobsChanged();
     } catch (err) {
       const text = err instanceof ApiError ? err.message : 'Could not reach the server. Try again.';
-      if (action === 'incomplete' && asking) setDialogError(text);
+      if (action !== 'arrive' && action !== 'complete' && asking) setDialogError(text);
       else setMessage(text);
       // The job may have been changed or taken away by the office: show the truth.
       if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
@@ -87,8 +90,9 @@ export default function TechnicianHome() {
   }
 
   function onAction(job: TechnicianJob, action: Action) {
-    if (action === 'incomplete') {
+    if (action === 'incomplete' || action === 'not_viable') {
       setDialogError('');
+      setAskKind(action);
       setAsking(job); // the reason is asked first; nothing is sent yet
       return;
     }
@@ -137,10 +141,11 @@ export default function TechnicianHome() {
 
       {asking && (
         <ReasonDialog
+          kind={askKind}
           jobTitle={asking.title}
           busy={busy}
           error={dialogError}
-          onSend={(reason) => void run(asking, 'incomplete', reason)}
+          onSend={(reason) => void run(asking, askKind, reason)}
           onClose={() => setAsking(null)}
         />
       )}

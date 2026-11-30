@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../auth/useAuth';
-import { fetchOrganization, updateOrganization } from '../../shared/api/client';
+import { fetchOrganization, lookupAddress, updateOrganization } from '../../shared/api/client';
 import { ApiError } from '../../shared/api/http';
 import { US_TIMEZONES, type Organization } from '../../shared/api/models';
 import { setOrgTimezone } from '../../shared/jobTime';
 import { ui } from '../../shared/ui';
+import OfficeSpotDialog from '../components/OfficeSpotDialog';
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '');
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -14,6 +15,10 @@ export default function OrganizationPage() {
   const canEdit = user?.role === 'head_dispatcher';
   const [org, setOrg] = useState<Organization | null>(null);
   const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', lat: '', lng: '', work_start: '', work_end: '', timezone: 'America/Chicago', max_jobs: '3', strategy: 'balanced' });
+  // Where the address search stands: not asked since the address changed, found, or not found.
+  const [place, setPlace] = useState<{ state: 'saved' | 'unchecked' | 'found' | 'missing'; label?: string }>({ state: 'saved' });
+  const [mapOpen, setMapOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,15 +31,44 @@ export default function OrganizationPage() {
       work_start: hhmm(o.work_start), work_end: hhmm(o.work_end), timezone: o.timezone,
       max_jobs: String(o.max_jobs_per_tech_per_day), strategy: o.scoring_strategy,
     });
+    setPlace({ state: 'saved' });
   }
 
   useEffect(() => {
     fetchOrganization().then(apply).catch((e) => setErrors({ _: e instanceof ApiError ? e.message : 'Could not load.' }));
   }, []);
 
+  /** Look the address up. Returns the place found (and puts it in the form), or null. */
+  async function findAddress(): Promise<{ lat: number; lng: number } | null> {
+    setChecking(true);
+    try {
+      const r = await lookupAddress(form.address.trim(), '');
+      if (r.status !== 'failed' && r.lat !== null && r.lng !== null) {
+        setForm((f) => ({ ...f, lat: String(r.lat), lng: String(r.lng) }));
+        setPlace({ state: 'found', label: r.label || 'that address' });
+        return { lat: r.lat, lng: r.lng };
+      }
+    } catch {
+      // treated like "not found": the map is always the way out
+    } finally {
+      setChecking(false);
+    }
+    setPlace({ state: 'missing' });
+    return null;
+  }
+
   async function onSave(e: FormEvent) {
     e.preventDefault();
     if (!org) return;
+    let spot = { lat: num(form.lat), lng: num(form.lng) };
+    if (place.state === 'unchecked') {
+      const found = await findAddress();
+      if (!found) {
+        setErrors({ address: 'We could not find that address. Place your workstation on the map.' });
+        return;
+      }
+      spot = found;
+    }
     setBusy(true);
     setErrors({});
     setMessage('');
@@ -45,8 +79,8 @@ export default function OrganizationPage() {
         email: form.email,
         phone: form.phone,
         address: form.address,
-        lat: num(form.lat),
-        lng: num(form.lng),
+        lat: spot.lat,
+        lng: spot.lng,
         work_start: form.work_start || null,
         work_end: form.work_end || null,
         timezone: form.timezone,
@@ -87,7 +121,7 @@ export default function OrganizationPage() {
 
   return (
     <section className={ui.card}>
-      <h1 className={ui.h1}>Organization</h1>
+      <h1 className={ui.h1}>Settings</h1>
       {!org.is_configured && (
         <p className={`${ui.notice} mb-4`}>Finish setting up: add the office address, location and working hours so jobs can be scheduled.</p>
       )}
@@ -95,12 +129,49 @@ export default function OrganizationPage() {
         {f('name', 'Company name')}
         {f('email', 'Contact email', 'email')}
         {f('phone', 'Phone')}
-        {f('address', 'Address')}
-        <div className={ui.row}>
-          {f('lat', 'Latitude', 'number', { step: 'any', min: -90, max: 90 })}
-          {f('lng', 'Longitude', 'number', { step: 'any', min: -180, max: 180 })}
+        <label className={ui.label}>
+          Address
+          <input
+            className={ui.input}
+            value={form.address}
+            disabled={!canEdit}
+            onChange={(e) => {
+              setForm({ ...form, address: e.target.value });
+              setPlace({ state: e.target.value.trim() === (org.address ?? '').trim() ? 'saved' : 'unchecked' });
+            }}
+          />
+          {errors.address && <span role="alert" className={ui.error}>{errors.address}</span>}
+        </label>
+        <div className="grid gap-2" aria-live="polite">
+          <p className={ui.muted}>
+            {place.state === 'found' && `Found: ${place.label}.`}
+            {place.state === 'missing' && 'We could not find that address. Place your workstation on the map instead.'}
+            {place.state === 'unchecked' && 'The address changed. Find it on the map before saving.'}
+            {place.state === 'saved' && (form.lat !== '' ? 'Your workstation location is set.' : 'No location yet. Find your address, or place it on the map.')}
+          </p>
+          {canEdit && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={ui.btnSmall} disabled={checking || !form.address.trim()} onClick={() => void findAddress()}>
+                {checking ? 'Looking…' : 'Find this address'}
+              </button>
+              <button type="button" className={ui.btnSmall} onClick={() => setMapOpen(true)}>
+                {place.state === 'missing' ? 'Place it on the map' : 'Set on the map'}
+              </button>
+            </div>
+          )}
         </div>
-        <p className={ui.muted}>Location status: {org.geocode_status}. Coordinates entered here are saved as “manual”.</p>
+        {mapOpen && (
+          <OfficeSpotDialog
+            address={form.address}
+            current={form.lat !== '' && form.lng !== '' ? { lat: Number(form.lat), lng: Number(form.lng) } : null}
+            onClose={() => setMapOpen(false)}
+            onUse={(spot) => {
+              setForm({ ...form, lat: String(spot.lat), lng: String(spot.lng) });
+              setPlace({ state: 'found', label: 'the spot you placed on the map' });
+              setMapOpen(false);
+            }}
+          />
+        )}
         <label className={ui.label}>
           Time zone
           <select

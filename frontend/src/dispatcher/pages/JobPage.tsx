@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { cancelJob, fetchJob } from '../../shared/api/client';
 import { ApiError } from '../../shared/api/http';
-import { CATEGORY_LABEL, type JobDetail } from '../../shared/api/models';
+import { CATEGORY_LABEL, COMPLEXITY_LABEL, type JobDetail } from '../../shared/api/models';
 import StatusBadge from '../../shared/components/StatusBadge';
 import JobTags from '../../shared/components/JobTags';
 import { historyActor } from '../../shared/historyActor';
@@ -16,8 +16,9 @@ import { ui } from '../../shared/ui';
 import AssignPanel from '../components/AssignPanel';
 import JobForm from '../components/JobForm';
 import LocationPanel from '../components/LocationPanel';
+import { durationText } from '../../shared/duration';
 
-const FINISHED = new Set(['completed', 'failed', 'canceled']);
+const FINISHED = new Set(['completed', 'canceled']);
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -198,7 +199,9 @@ export default function JobPage() {
                     {job.customer_name}
                     {job.customer_phone && <div className="text-sm text-ink-muted">{job.customer_phone}</div>}
                   </Fact>
-                  <Fact label="Category">{CATEGORY_LABEL[job.category]}</Fact>
+                  <Fact label="Category">{job.category === 'other'
+                    ? (job.acceptable_skills[0]?.name ?? CATEGORY_LABEL.other)
+                    : `${CATEGORY_LABEL[job.category]} · ${COMPLEXITY_LABEL[job.complexity]}`}</Fact>
                   <Fact label="Address">
                     {job.address}
                     <div className="text-sm text-ink-muted">{placeLine(job)}</div>
@@ -215,7 +218,7 @@ export default function JobPage() {
                   </Fact>
                   <Fact label="Time window">
                     {formatWhen(job)}
-                    <div className="text-sm text-ink-muted">About {job.estimated_duration_minutes} min</div>
+                    <div className="text-sm text-ink-muted">About {durationText(job.estimated_duration_minutes)}</div>
                   </Fact>
                   <Fact label="Technician">{job.technician?.full_name ?? 'Not assigned'}</Fact>
                   <Fact label="Skills that can do it">

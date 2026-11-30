@@ -2,6 +2,7 @@
 // they are easy to test and the page stays a thin layer of markup.
 import type { PlanReason, PlannedJob, Technician } from '../../shared/api/models';
 import { splitLocal } from '../../shared/jobTime';
+import { durationText } from '../../shared/duration';
 
 /** The server speaks in ids; these are the names it can be matched to. */
 export interface TechnicianPlan {
@@ -69,7 +70,7 @@ export function slaMeta(label: string): SlaMeta {
 /** "48 min to spare" or "7 min late", rounded the same way as the sentence. */
 export function slackText(slackMinutes: number): string {
   const whole = Math.floor(slackMinutes);
-  return whole < 0 ? `${-whole} min late` : `${whole} min to spare`;
+  return whole < 0 ? `${durationText(-whole)} late` : `${durationText(whole)} to spare`;
 }
 
 /** "09:12" on the organization's clock. */
@@ -105,7 +106,7 @@ const REJECTION_TEXT: Record<string, (facts: Record<string, unknown>) => string>
   unavailable: () => 'is unavailable',
   skill_mismatch: () => 'does not have a matching skill',
   daily_limit: (f) => `has reached the daily limit of ${String(f.limit)} jobs`,
-  after_closing: (f) => `would arrive ${String(f.minutes_after_closing)} min after closing`,
+  after_closing: (f) => `would arrive ${durationText(Number(f.minutes_after_closing))} after closing`,
 };
 
 /**

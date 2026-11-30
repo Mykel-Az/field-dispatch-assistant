@@ -14,8 +14,12 @@ export function navItems(role: Role): NavItem[] {
     { to: '/plan', label: 'Plan' },
     { to: '/map', label: 'Map' },
     { to: '/technicians', label: 'Technicians' },
-    { to: '/organization', label: 'Organization' },
   ];
   if (role === 'head_dispatcher') items.push({ to: '/users', label: 'Team' });
   return items;
+}
+
+/** Settings live with the account, not among the daily-work pages. Staff only. */
+export function settingsItem(role: Role): NavItem | null {
+  return role === 'technician' ? null : { to: '/organization', label: 'Settings' };
 }

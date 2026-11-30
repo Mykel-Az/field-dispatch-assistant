@@ -16,8 +16,8 @@ ALLOWED = {
     (lc.ASSIGNED, lc.CANCELED),
     (lc.ONGOING, lc.COMPLETED),
     (lc.ONGOING, lc.INCOMPLETE),
-    (lc.ONGOING, lc.FAILED),
     (lc.INCOMPLETE, lc.UNASSIGNED),
+    (lc.INCOMPLETE, lc.CANCELED),
 }
 
 
@@ -32,17 +32,17 @@ def test_every_status_pair_matches_the_adr(src, dst):  # invariant 10
             lc.JobLifecycleEngine.check_transition(src, dst)
 
 
-def test_all_seven_statuses_are_in_the_table():
+def test_all_six_statuses_are_in_the_table():
     assert set(STATES) == {
         "unassigned", "assigned", "ongoing", "completed",
-        "incomplete", "failed", "canceled",
+        "incomplete", "canceled",
     }  # fmt: skip
 
 
 def test_terminal_statuses_have_no_way_out():  # invariant 8
-    assert lc.TERMINAL == {lc.COMPLETED, lc.FAILED, lc.CANCELED}
+    assert lc.TERMINAL == {lc.COMPLETED, lc.CANCELED}
     assert all(not lc.TRANSITIONS[s] for s in lc.TERMINAL)
 
 
-def test_incomplete_only_returns_to_the_queue():  # invariant 9
-    assert lc.TRANSITIONS[lc.INCOMPLETE] == {lc.UNASSIGNED}
+def test_incomplete_waits_for_the_dispatcher():  # invariant 9, ADR-043
+    assert lc.TRANSITIONS[lc.INCOMPLETE] == {lc.UNASSIGNED, lc.CANCELED}

@@ -101,6 +101,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET /dashboard/?date=: the day at a glance (counts, who is busy, what needs a look). */
+        get: operations["dashboard_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/geocode/lookup/": {
         parameters: {
             query?: never;
@@ -130,6 +147,23 @@ export interface paths {
         };
         /** @description Health check endpoint to verify the API is running. */
         get: operations["health_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/job-categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Each category, with the skills that may do a major job and a minor one (ADR-034). */
+        get: operations["job_categories_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -206,6 +240,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{id}/available-slots/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description When this job could be booked: the earliest start per technician per day (ADR-032). */
+        get: operations["jobs_available_slots_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{id}/cancel/": {
         parameters: {
             query?: never;
@@ -220,6 +271,26 @@ export interface paths {
          *     stay for the audit trail. Technicians get their own endpoint in Sprint 2.
          */
         post: operations["jobs_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}/force-assign/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Give an urgent job to a chosen technician now, sending back the jobs they have
+         *     not started that stand in the way (ADR-029). `dry_run` only reports them.
+         */
+        post: operations["jobs_force_assign_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -299,6 +370,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET /notifications/: what technicians did in the field, grouped by job. */
+        get: operations["notifications_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description POST /notifications/read/: the bell's red dot goes away (the list stays). */
+        post: operations["notifications_read_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organization/": {
         parameters: {
             query?: never;
@@ -364,6 +469,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/schedule/metrics/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description GET /schedule/metrics/?date=: the day's plan next to a round-robin baseline.
+         *
+         *     Reads only. Same jobs, same technicians, timed the same way (ADR-030).
+         */
+        get: operations["schedule_metrics_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/skills/": {
         parameters: {
             query?: never;
@@ -371,10 +497,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint that allows skills to be viewed or created. */
+        /** @description The preset skills plus this organization's own; POST adds one of its own (ADR-035). */
         get: operations["skills_list"];
         put?: never;
-        post?: never;
+        /** @description Add a skill. A name that already exists (any case) returns that skill with 200. */
+        post: operations["skills_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -455,6 +582,26 @@ export interface paths {
          *     it is now), a job in the wrong state 409, and a job that is not theirs 404.
          */
         post: operations["technician_me_jobs_incomplete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/technician/me/jobs/{id}/not-viable/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description The job cannot be done at all (not just "ran out of time"). Same outcome, Incomplete,
+         *     with the reason marked "Not viable" so the dispatcher can tell and cancel it.
+         */
+        post: operations["technician_me_jobs_not_viable_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -587,16 +734,92 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AvailableSlot: {
+            /** Format: date */
+            date: string;
+            technician_id: number;
+            technician: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
         /**
-         * @description * `hvac` - HVAC
-         *     * `electrical` - Electrical
-         *     * `appliance` - Appliance repair
+         * @description * `hvac` - Heating & Air Conditioning
+         *     * `electrical` - Electricians
+         *     * `appliance` - Appliances and Repair
+         *     * `handyman` - Contractors & Handymen
+         *     * `plumbing` - Plumbers
+         *     * `roofing` - Roofing
+         *     * `locksmith` - Locksmiths
+         *     * `painting` - Painters
+         *     * `landscaping` - Landscaping
+         *     * `tree_service` - Tree Services
+         *     * `cleaning` - Home Cleaning
+         *     * `movers` - Movers
+         *     * `other` - Other work
          * @enum {string}
          */
-        CategoryEnum: "hvac" | "electrical" | "appliance";
+        CategoryEnum: "hvac" | "electrical" | "appliance" | "handyman" | "plumbing" | "roofing" | "locksmith" | "painting" | "landscaping" | "tree_service" | "cleaning" | "movers" | "other";
         ChangePassword: {
             current_password: string;
             new_password: string;
+        };
+        /**
+         * @description * `minor` - Minor
+         *     * `major` - Major
+         * @enum {string}
+         */
+        ComplexityEnum: "minor" | "major";
+        Dashboard: {
+            /** Format: date */
+            date: string;
+            total: number;
+            counts: {
+                [key: string]: number;
+            };
+            urgent_waiting: number;
+            technicians: components["schemas"]["DashboardTechnician"][];
+            attention: components["schemas"]["DashboardAttention"][];
+            week: components["schemas"]["DashboardDay"][];
+        };
+        DashboardAttention: {
+            id: number;
+            title: string;
+            status: string;
+            priority: string;
+            customer_name: string;
+        };
+        DashboardDay: {
+            /** Format: date */
+            date: string;
+            jobs: number;
+            unassigned: number;
+        };
+        DashboardTechnician: {
+            id: number;
+            name: string;
+            jobs: number;
+            done: number;
+            minutes: number;
+        };
+        DayMetrics: {
+            /** Format: date */
+            plan_date: string;
+            jobs: number;
+            in_queue: number;
+            plan: components["schemas"]["PlanMetrics"];
+            baseline: components["schemas"]["PlanMetrics"];
+        };
+        ForceAssignResult: {
+            job: components["schemas"]["JobDetail"];
+            bumped_job_ids: number[];
+            /** Format: date-time */
+            estimated_arrival: string;
+            sla_label: string;
+            /** Format: double */
+            slack_minutes: number;
+            dry_run: boolean;
         };
         GeocodeLookup: {
             /** @default  */
@@ -632,6 +855,7 @@ export interface components {
             readonly address: string;
             readonly postal_code: string;
             readonly category: components["schemas"]["CategoryEnum"];
+            readonly complexity: components["schemas"]["ComplexityEnum"];
             readonly is_urgent: boolean;
             readonly priority: components["schemas"]["PriorityEnum"];
             /** @default unassigned */
@@ -659,6 +883,12 @@ export interface components {
         JobCancel: {
             reason: string;
         };
+        JobCategoryInfo: {
+            value: string;
+            label: string;
+            major_skill_ids: number[];
+            minor_skill_ids: number[];
+        };
         /** @description POST /jobs/. No organization, status, technician, version or lat/lng. */
         JobCreate: {
             title: string;
@@ -666,6 +896,7 @@ export interface components {
             customer_name: string;
             customer_phone?: (string) | null;
             category: components["schemas"]["CategoryEnum"];
+            complexity?: components["schemas"]["ComplexityEnum"];
             is_urgent?: boolean;
             priority?: components["schemas"]["PriorityEnum"];
             address: string;
@@ -690,6 +921,7 @@ export interface components {
             readonly address: string;
             readonly postal_code: string;
             readonly category: components["schemas"]["CategoryEnum"];
+            readonly complexity: components["schemas"]["ComplexityEnum"];
             readonly is_urgent: boolean;
             readonly priority: components["schemas"]["PriorityEnum"];
             /** @default unassigned */
@@ -717,6 +949,13 @@ export interface components {
             readonly created_at: string;
             readonly history: components["schemas"]["JobHistory"][];
         };
+        /** @description POST /jobs/{id}/force-assign/. `dry_run` asks what would be bumped, and writes nothing. */
+        JobForceAssign: {
+            technician_id: number;
+            version: number;
+            /** @default false */
+            dry_run: boolean;
+        };
         JobHistory: {
             readonly id: number;
             readonly from_status: string;
@@ -742,11 +981,10 @@ export interface components {
          *     * `ongoing` - Ongoing
          *     * `completed` - Completed
          *     * `incomplete` - Incomplete
-         *     * `failed` - Failed
          *     * `canceled` - Canceled
          * @enum {string}
          */
-        JobStatusEnum: "unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "failed" | "canceled";
+        JobStatusEnum: "unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "canceled";
         JobTechnician: {
             readonly id: number;
             readonly full_name: string;
@@ -765,7 +1003,12 @@ export interface components {
             email: string;
             password: string;
         };
-        /** @description One pin. Deliberately thin: the map polls this, so no text, no history. */
+        /**
+         * @description One pin. Deliberately thin: the map polls this, so no text, no history.
+         *
+         *     `sequence_position` is the stop number on the technician's day; the map joins the
+         *     stops of one technician and day, in this order, into a route line.
+         */
         MapJob: {
             readonly id: number;
             /** Format: double */
@@ -775,10 +1018,31 @@ export interface components {
             readonly status: components["schemas"]["JobStatusEnum"];
             readonly technician_id: number | null;
             readonly is_urgent: boolean;
+            /** Format: date */
+            readonly scheduled_date: string | null;
+            readonly sequence_position: number | null;
         };
         MapJobs: {
             results: components["schemas"]["MapJob"][];
             truncated: boolean;
+        };
+        NotificationGroup: {
+            job_id: number;
+            job_title: string;
+            items: components["schemas"]["NotificationItem"][];
+        };
+        NotificationItem: {
+            id: number;
+            kind: string;
+            technician: string;
+            reason: string;
+            /** Format: date-time */
+            at: string;
+            unread: boolean;
+        };
+        Notifications: {
+            unread: number;
+            groups: components["schemas"]["NotificationGroup"][];
         };
         Organization: {
             readonly id: number;
@@ -805,6 +1069,21 @@ export interface components {
             readonly id: number;
             name: string;
             timezone?: components["schemas"]["TimezoneEnum"];
+        };
+        PaginatedAvailableSlotList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["AvailableSlot"][];
         };
         PaginatedJobList: {
             /** @example 123 */
@@ -843,6 +1122,7 @@ export interface components {
             customer_name?: string;
             customer_phone?: (string) | null;
             category?: components["schemas"]["CategoryEnum"];
+            complexity?: components["schemas"]["ComplexityEnum"];
             is_urgent?: boolean;
             priority?: components["schemas"]["PriorityEnum"];
             address?: string;
@@ -900,6 +1180,17 @@ export interface components {
          * @enum {string}
          */
         PlacedByEnum: "planner" | "manual";
+        PlanMetrics: {
+            jobs: number;
+            unplaced: number;
+            sla_breaches: number;
+            late_minutes: number;
+            /** Format: double */
+            travel_miles: number;
+            min_jobs: number;
+            max_jobs: number;
+            workload_spread: number;
+        };
         /** @description One structured reason: a code and the numbers behind it. */
         PlanReason: {
             code: string;
@@ -965,12 +1256,16 @@ export interface components {
         };
         Skill: {
             readonly id: number;
-            name: string;
-            description?: string | null;
+            readonly name: string;
+            readonly description: string | null;
+            readonly is_custom: boolean;
         };
         SkillBrief: {
             readonly id: number;
             readonly name: string;
+        };
+        SkillCreate: {
+            name: string;
         };
         SkippedJob: {
             job_id: number;
@@ -1218,6 +1513,28 @@ export interface operations {
             };
         };
     };
+    dashboard_retrieve: {
+        parameters: {
+            query?: {
+                date?: string;
+                week_from?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+        };
+    };
     geocode_lookup_create: {
         parameters: {
             query?: never;
@@ -1262,13 +1579,33 @@ export interface operations {
             };
         };
     };
+    job_categories_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobCategoryInfo"][];
+                };
+            };
+        };
+    };
     jobs_list: {
         parameters: {
             query?: {
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 scheduled_date?: string;
-                status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "failed" | "canceled")[];
+                search?: string;
+                status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "canceled")[];
                 technician?: number[];
             };
             header?: never;
@@ -1390,6 +1727,33 @@ export interface operations {
             };
         };
     };
+    jobs_available_slots_list: {
+        parameters: {
+            query?: {
+                /** @description 1 to 14 */
+                days?: number;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this job. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAvailableSlotList"];
+                };
+            };
+        };
+    };
     jobs_cancel_create: {
         parameters: {
             query?: never;
@@ -1414,6 +1778,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+        };
+    };
+    jobs_force_assign_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this job. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobForceAssign"];
+                "application/x-www-form-urlencoded": components["schemas"]["JobForceAssign"];
+                "multipart/form-data": components["schemas"]["JobForceAssign"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForceAssignResult"];
                 };
             };
         };
@@ -1506,7 +1898,8 @@ export interface operations {
         parameters: {
             query?: {
                 scheduled_date?: string;
-                status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "failed" | "canceled")[];
+                search?: string;
+                status?: ("unassigned" | "assigned" | "ongoing" | "completed" | "incomplete" | "canceled")[];
                 technician?: number[];
             };
             header?: never;
@@ -1522,6 +1915,43 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MapJobs"];
                 };
+            };
+        };
+    };
+    notifications_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notifications"];
+                };
+            };
+        };
+    };
+    notifications_read_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1615,6 +2045,27 @@ export interface operations {
             };
         };
     };
+    schedule_metrics_retrieve: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayMetrics"];
+                };
+            };
+        };
+    };
     skills_list: {
         parameters: {
             query?: never;
@@ -1630,6 +2081,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Skill"][];
+                };
+            };
+        };
+    };
+    skills_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["SkillCreate"];
+                "multipart/form-data": components["schemas"]["SkillCreate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"];
                 };
             };
         };
@@ -1698,6 +2182,33 @@ export interface operations {
         };
     };
     technician_me_jobs_incomplete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TechnicianIncomplete"];
+                "application/x-www-form-urlencoded": components["schemas"]["TechnicianIncomplete"];
+                "multipart/form-data": components["schemas"]["TechnicianIncomplete"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnicianJob"];
+                };
+            };
+        };
+    };
+    technician_me_jobs_not_viable_create: {
         parameters: {
             query?: never;
             header?: never;

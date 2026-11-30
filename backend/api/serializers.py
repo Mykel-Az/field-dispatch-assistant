@@ -3,10 +3,13 @@ import re
 
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import (
     Job,
+    JobComplexity,
     JobStatus,
     JobStatusHistory,
     Organization,
@@ -14,6 +17,7 @@ from .models import (
     Technician,
 )
 from .services import jobs as job_service
+from .services import skills as skill_service
 from .services.accounts import register_organization
 
 User = get_user_model()
@@ -98,9 +102,25 @@ class ChangePasswordSerializer(serializers.Serializer):
         return value
 
 
+@extend_schema_field(
+    OpenApiTypes.INT
+)  # the schema generator cannot see the dynamic queryset
+class VisibleSkillField(serializers.PrimaryKeyRelatedField):
+    """A skill id the caller may use: a preset, or one their own organization added.
+
+    Another organization's skill id is refused as 'does not exist' (ADR-035).
+    """
+
+    def get_queryset(self):
+        request = self.context.get("request")
+        organization = getattr(getattr(request, "user", None), "organization", None)
+        if organization is None:
+            return Skill.objects.filter(organization__isnull=True)
+        return Skill.objects.visible_to(organization)
+
+
 class TechnicianInputSerializer(serializers.Serializer):
-    skill_ids = serializers.PrimaryKeyRelatedField(
-        queryset=Skill.objects.all(),
+    skill_ids = VisibleSkillField(
         many=True,
         source="skills",
         allow_empty=False,
@@ -116,9 +136,24 @@ class TechnicianInputSerializer(serializers.Serializer):
 
 
 class SkillSerializer(serializers.ModelSerializer):
+    is_custom = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = Skill
-        fields = ["id", "name", "description"]
+        fields = ["id", "name", "description", "is_custom"]
+        read_only_fields = fields
+
+
+class SkillCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=skill_service.MAX_LENGTH * 2)
+
+    def validate_name(self, value):
+        cleaned = skill_service.clean_name(value)
+        if not skill_service.MIN_LENGTH <= len(cleaned) <= skill_service.MAX_LENGTH:
+            raise serializers.ValidationError(
+                f"Use {skill_service.MIN_LENGTH} to {skill_service.MAX_LENGTH} characters."
+            )
+        return cleaned
 
 
 class TechnicianDetailSerializer(serializers.ModelSerializer):
@@ -141,8 +176,7 @@ class TechnicianDetailSerializer(serializers.ModelSerializer):
 class TechnicianUpdateSerializer(serializers.ModelSerializer):
     """PATCH /technicians/{id}/. No user, organization or coordinates here."""
 
-    skill_ids = serializers.PrimaryKeyRelatedField(
-        queryset=Skill.objects.all(),
+    skill_ids = VisibleSkillField(
         many=True,
         source="skills",
         required=False,
@@ -289,6 +323,7 @@ class JobSerializer(serializers.ModelSerializer):
             "address",
             "postal_code",
             "category",
+            "complexity",
             "is_urgent",
             "priority",
             "status",
@@ -414,8 +449,7 @@ class _JobInputMixin:
 class JobCreateSerializer(_JobInputMixin, serializers.ModelSerializer):
     """POST /jobs/. No organization, status, technician, version or lat/lng."""
 
-    skill_ids = serializers.PrimaryKeyRelatedField(
-        queryset=Skill.objects.all(),
+    skill_ids = VisibleSkillField(
         many=True,
         source="acceptable_skills",
         required=False,
@@ -434,6 +468,7 @@ class JobCreateSerializer(_JobInputMixin, serializers.ModelSerializer):
             "customer_name",
             "customer_phone",
             "category",
+            "complexity",
             "is_urgent",
             "priority",
             "address",
@@ -457,7 +492,7 @@ class JobCreateSerializer(_JobInputMixin, serializers.ModelSerializer):
         start, end = attrs.get("slot_start"), attrs.get("slot_end")
         self._check_slot(start, end, is_urgent)
         skills = attrs.pop("acceptable_skills", None) or job_service.default_skills_for(
-            attrs["category"]
+            attrs["category"], attrs.get("complexity", JobComplexity.MAJOR)
         )
         if not skills:
             raise serializers.ValidationError(
@@ -480,8 +515,7 @@ class JobUpdateSerializer(_JobInputMixin, serializers.ModelSerializer):
     """PATCH /jobs/{id}/. `version` is required. Status and technician never change here."""
 
     version = serializers.IntegerField(min_value=1)
-    skill_ids = serializers.PrimaryKeyRelatedField(
-        queryset=Skill.objects.all(),
+    skill_ids = VisibleSkillField(
         many=True,
         source="acceptable_skills",
         required=False,
@@ -502,6 +536,7 @@ class JobUpdateSerializer(_JobInputMixin, serializers.ModelSerializer):
             "customer_name",
             "customer_phone",
             "category",
+            "complexity",
             "is_urgent",
             "priority",
             "address",
@@ -547,6 +582,23 @@ class JobCancelSerializer(serializers.Serializer):
 class JobAssignSerializer(serializers.Serializer):
     technician_id = serializers.IntegerField(min_value=1)
     version = serializers.IntegerField(min_value=1)
+
+
+class JobForceAssignSerializer(serializers.Serializer):
+    """POST /jobs/{id}/force-assign/. `dry_run` asks what would be bumped, and writes nothing."""
+
+    technician_id = serializers.IntegerField(min_value=1)
+    version = serializers.IntegerField(min_value=1)
+    dry_run = serializers.BooleanField(required=False, default=False)
+
+
+class ForceAssignResultSerializer(serializers.Serializer):
+    job = JobDetailSerializer()
+    bumped_job_ids = serializers.ListField(child=serializers.IntegerField())
+    estimated_arrival = serializers.DateTimeField()
+    sla_label = serializers.CharField()
+    slack_minutes = serializers.FloatField()
+    dry_run = serializers.BooleanField()
 
 
 class TechnicianJobSerializer(serializers.ModelSerializer):
@@ -685,11 +737,24 @@ class JobPinSerializer(serializers.Serializer):
 
 
 class MapJobSerializer(serializers.ModelSerializer):
-    """One pin. Deliberately thin: the map polls this, so no text, no history."""
+    """One pin. Deliberately thin: the map polls this, so no text, no history.
+
+    `sequence_position` is the stop number on the technician's day; the map joins the
+    stops of one technician and day, in this order, into a route line.
+    """
 
     class Meta:
         model = Job
-        fields = ["id", "lat", "lng", "status", "technician_id", "is_urgent"]
+        fields = [
+            "id",
+            "lat",
+            "lng",
+            "status",
+            "technician_id",
+            "is_urgent",
+            "scheduled_date",
+            "sequence_position",
+        ]
         read_only_fields = fields
 
 
@@ -703,6 +768,8 @@ class JobFilterSerializer(serializers.Serializer):
     technician = serializers.ListField(
         child=serializers.IntegerField(min_value=1), required=False
     )
+    # Part of the title, any case: "boiler" finds "Boiler service - Elm St".
+    search = serializers.CharField(required=False, allow_blank=True, max_length=100)
 
     def filter(self, queryset):
         """Apply the validated filters to a Job queryset."""
@@ -713,4 +780,77 @@ class JobFilterSerializer(serializers.Serializer):
             queryset = queryset.filter(scheduled_date=data["scheduled_date"])
         if data.get("technician"):
             queryset = queryset.filter(technician_id__in=data["technician"])
+        if data.get("search", "").strip():
+            queryset = queryset.filter(title__icontains=data["search"].strip())
         return queryset
+
+
+class PlanMetricsSerializer(serializers.Serializer):
+    jobs = serializers.IntegerField()
+    unplaced = serializers.IntegerField()
+    sla_breaches = serializers.IntegerField()
+    late_minutes = serializers.IntegerField()
+    travel_miles = serializers.FloatField()
+    min_jobs = serializers.IntegerField()
+    max_jobs = serializers.IntegerField()
+    workload_spread = serializers.IntegerField()
+
+
+class DayMetricsSerializer(serializers.Serializer):
+    plan_date = serializers.DateField()
+    jobs = serializers.IntegerField()
+    in_queue = serializers.IntegerField()
+    plan = PlanMetricsSerializer()
+    baseline = PlanMetricsSerializer()
+
+
+class AvailableSlotSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    technician_id = serializers.IntegerField()
+    technician = serializers.CharField()
+    start = serializers.DateTimeField()
+    end = serializers.DateTimeField()
+
+
+class JobCategoryInfoSerializer(serializers.Serializer):
+    value = serializers.CharField()
+    label = serializers.CharField()
+    major_skill_ids = serializers.ListField(child=serializers.IntegerField())
+    minor_skill_ids = serializers.ListField(child=serializers.IntegerField())
+
+
+class DashboardTechnicianSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    jobs = serializers.IntegerField()
+    done = serializers.IntegerField()
+    minutes = serializers.IntegerField()
+
+
+class DashboardAttentionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    status = serializers.CharField()
+    priority = serializers.CharField()
+    customer_name = serializers.CharField()
+
+
+class DashboardDaySerializer(serializers.Serializer):
+    date = serializers.DateField()
+    jobs = serializers.IntegerField()
+    unassigned = serializers.IntegerField()
+
+
+class DashboardSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    total = serializers.IntegerField()
+    counts = serializers.DictField(child=serializers.IntegerField())
+    urgent_waiting = serializers.IntegerField()
+    technicians = DashboardTechnicianSerializer(many=True)
+    attention = DashboardAttentionSerializer(many=True)
+    week = DashboardDaySerializer(many=True)
+
+
+class DashboardQuerySerializer(serializers.Serializer):
+    date = serializers.DateField(required=False)
+    week_from = serializers.DateField(required=False)

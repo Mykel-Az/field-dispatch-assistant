@@ -180,6 +180,9 @@ AUTH_USER_MODEL = "api.CustomUser"
 # Geocoding provider (dotted path to a class with .geocode(address, postal_code)).
 # The default fails every lookup on purpose: real coordinates only come from a
 # real provider. Tests and local development override it with the fake.
+# Real road distances (ADR-040). Empty = straight line. Example: https://router.example.com
+ROAD_PROVIDER_URL = os.getenv("ROAD_PROVIDER_URL", "")
+
 GEOCODER_CLASS = os.getenv("GEOCODER_CLASS", "geocoding.base.UnavailableGeocoder")
 
 # Planner decision trail. PLANNER_LOG_LEVEL=DEBUG prints, for every job, who was

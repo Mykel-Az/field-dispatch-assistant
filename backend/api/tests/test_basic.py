@@ -9,7 +9,20 @@ from api.models import Skill
 @pytest.mark.django_db
 def test_seed_skills_present():
     names = set(Skill.objects.values_list("name", flat=True))
-    assert {"HVAC", "Electrical", "Appliance Repair"} <= names
+    assert names == {
+        "Contractors & Handymen",
+        "Plumbers",
+        "Electricians",
+        "Heating & Air Conditioning",
+        "Appliances and Repair",
+        "Roofing",
+        "Locksmiths",
+        "Painters",
+        "Landscaping",
+        "Tree Services",
+        "Home Cleaning",
+        "Movers",
+    }
 
 
 def test_health_check():

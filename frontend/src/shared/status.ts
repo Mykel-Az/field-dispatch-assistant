@@ -1,4 +1,4 @@
-// One definition of the seven job statuses, used by the badges, the list
+// One definition of the six job statuses, used by the badges, the list
 // filters and (S1-5) the map pins. Class names are written out in full so
 // Tailwind can see them.
 
@@ -8,7 +8,6 @@ export const JOB_STATUSES = [
   'ongoing',
   'completed',
   'incomplete',
-  'failed',
   'canceled',
 ] as const;
 
@@ -62,13 +61,6 @@ export const STATUS_META: Record<JobStatus, StatusMeta> = {
     pin: 'var(--st-incomplete-pin)',
     glyph: 'M9 6.5v3M9 11.6h.01', // exclamation
   },
-  failed: {
-    label: 'Failed',
-    badge: 'bg-st-failed-soft text-st-failed',
-    bar: 'bg-st-failed',
-    pin: 'var(--st-failed-pin)',
-    glyph: 'M7.4 7.4l3.2 3.2M10.6 7.4l-3.2 3.2', // cross
-  },
   canceled: {
     label: 'Canceled',
     badge: 'bg-st-canceled-soft text-st-canceled',
@@ -78,8 +70,8 @@ export const STATUS_META: Record<JobStatus, StatusMeta> = {
   },
 };
 
-/** Statuses a dispatcher may still cancel from (ADR-004 transition table). */
-export const CANCELABLE: ReadonlySet<JobStatus> = new Set(['unassigned', 'assigned']);
+/** Statuses a dispatcher may still cancel from (ADR-043 transition table). */
+export const CANCELABLE: ReadonlySet<JobStatus> = new Set(['unassigned', 'assigned', 'incomplete']);
 
 export function isJobStatus(value: string): value is JobStatus {
   return (JOB_STATUSES as readonly string[]).includes(value);

@@ -3,6 +3,7 @@ include_external_packages=True
 root_packages =
     dispatch_engine
     geocoding
+    roads
     api
     config
 
@@ -14,6 +15,7 @@ source_modules =
 forbidden_modules =
     api
     geocoding
+    roads
     config
     django
     rest_framework

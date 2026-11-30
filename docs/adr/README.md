@@ -32,3 +32,21 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [025](025-same-site-jobs-go-to-one-technician.md) | A technician already on site is preferred for another job there |
 | [026](026-the-plan-respects-jobs-already-on-the-day.md) | New jobs are planned around what a technician already has; Plan again |
 | [027](027-new-jobs-fit-in-the-gaps-between-fixed-jobs.md) | New jobs fit in the gaps between a technician's fixed jobs |
+| [028](028-sequencing-nearest-next-never-later.md) | Sequence each technician's day nearest-next, and never make it later |
+| [029](029-force-assign-urgent-job-and-bump.md) | Force-assign an urgent job, bumping what stands in the way |
+| [030](030-before-after-metrics-against-round-robin.md) | Measure the plan against a round-robin baseline |
+| [031](031-replan-on-overrun-and-unavailable-technician.md) | Restate the day when a job runs over; plan again when a technician drops out |
+| [032](032-available-slots-for-a-new-job.md) | Offer times for a new job (read-only available slots) |
+| [033](033-dark-mode-from-design-tokens.md) | Dark mode by redefining the design tokens |
+| [034](034-preset-trades-and-minor-major-jobs.md) | Preset trades as skills, and minor/major jobs |
+| [035](035-custom-skills-per-organization.md) | Custom skills owned by one organization |
+| [036](036-searchable-skill-picker-and-form-dialog.md) | Searchable skill picker; technician form in a window |
+| [037](037-new-kinds-of-work-and-retiring-business-trades.md) | New kinds of work are skills; three business trades retired |
+| [038](038-dashboard-and-form-error-feedback.md) | Dashboard; forms that say what is missing |
+| [039](039-ai-assist-suggestion-only.md) | AI assist: optional, suggestion only, grounded or template |
+| [040](040-real-road-distances-plug-and-play.md) | Real road distances as a removable plug-in |
+| [041](041-planner-benchmark.md) | Seeded benchmark harness for the planner |
+| [042](042-settings-placement-and-office-location.md) | Settings with the account; office location found or placed, not typed |
+| [043](043-incomplete-rests-no-failed-and-field-notifications.md) | Incomplete rests until the dispatcher decides; no Failed; field notifications |
+| [044](044-geocoding-fallbacks-and-jobs-list.md) | Geocoding falls back to looser questions; Jobs list 20 per page with title search |
+| [045](045-ai-assist-removed.md) | AI assist removed before submission (supersedes 039) |
