@@ -1,46 +1,40 @@
-# ADR-003: Two-pass sequencing with slot-aware reconciliation
-
-Date: <fill in> · Status: Accepted
+# ADR-003: Assign first, then sequence
 
 ## Context
 Assignment decides *who* does a job; sequencing decides *in what order*. Jobs
-also have fixed appointment slots, so pure nearest-neighbour ordering can
-produce a route that breaks a slot.
+also have appointment windows, so ordering by distance alone can break a
+promised time.
 
 ## Decision
-Two passes. Pass 1 assigns jobs to technicians (ADR-002). Pass 2 sequences
-each technician's day. At each step, Sequence considers only slot-feasible
-candidate jobs; among those, the nearest wins. The first stop is the job
-closest to the Workstation, unless its slot does not allow going first, in
-which case the earliest slot-feasible-by-distance job goes first.
+Two stages. ASSIGN gives jobs to technicians
+([ADR-023](023-plan-in-deadline-order-and-never-late-by-choice.md)); SEQUENCE
+then orders each technician's new jobs
+([ADR-028](028-sequencing-nearest-next-never-later.md)).
+
+A slot is the window agreed with the customer: the technician arrives inside it,
+the job may run past `slot_end`, and `slot_end` is the deadline. The planner
+never starts a job before `slot_start`. A job with no agreed time gets the
+opening hours of its day as a movable window
+([ADR-021](021-any-time-jobs.md)).
+
+## How we got here
+1. The first design sequenced with a slot check: nearest slot-feasible job next,
+   starting from the job closest to the workstation.
+2. The first planner version only planned in deadline order and did not fill
+   gaps, to get a working plan early.
+3. Gap filling around fixed jobs
+   ([ADR-027](027-new-jobs-fit-in-the-gaps-between-fixed-jobs.md)) and a
+   separate sequencing stage that can never make a day later (ADR-028) were then
+   added. A local search over the order followed
+   ([ADR-047](047-planner-tuning-local-search.md)).
 
 ## Alternatives considered
-- **Order by distance only, then repair slot violations**: simpler, but
-  repairs can cascade and are hard to explain.
-- **Joint assign + sequence in one pass**: closer to optimal, but much harder
+- **Order by distance only, then repair window violations**: repairs can cascade
+  and are hard to explain.
+- **Joint assign and sequence in one pass**: closer to optimal, but much harder
   to reason about, test and explain.
 
 ## Trade-offs
-- Greedy, so it can miss better global orderings. Accepted (ADR-002).
-- Invariant #6 (no overlapping windows per technician) is testable as a
-  property: for any generated input, sequenced windows never overlap.
-
-
-## Amendment (Nov 4): what a slot means for planning
-
-A slot is the appointment window agreed with the customer: the technician
-arrives inside it, and the job may run past `slot_end`, which is the SLA
-deadline. The planner never moves a fixed window earlier than `slot_start`,
-and it changes only by customer decision or an external factor. A job with no
-agreed time ("anytime that day") gets a movable window: the organization's
-opening hours for that day, marked `slot_is_fixed = false`. Only movable jobs
-may be rescheduled by the planner, and a replan proposes such moves to the
-dispatcher rather than applying them.
-
-**TIME:** Sprint 2 plans one pass in order of earliest deadline and does not
-fill gaps. The full-fidelity path is sequencing with fixed windows as anchors
-(Sprint 3). A per-job "customer must be present" setting is a further path.
-
-> **Amendment (Nov 26):** the sequencing pass now exists, with the rules above and a
-> never-later safety net, and it works around fixed jobs and gaps: see
-> [ADR-028](028-sequencing-nearest-next-never-later.md).
+- Greedy, so it can miss better global orderings
+  ([ADR-002](002-heuristic-over-optimal-solving.md)).
+- "A technician's windows never overlap in the plan" is testable as a property.

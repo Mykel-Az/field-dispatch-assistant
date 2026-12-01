@@ -1,40 +1,37 @@
 # ADR-014: Render (compute) + Neon (Postgres) hosting
 
-Date: 2026-10-10 · Status: Accepted
-
 ## Context
-Needs: a public deployed URL through grading, real Postgres (partial indexes,
-row locking), auto-deploy on merge to main, zero cost.
+Needs: a public URL available through grading, real Postgres (partial indexes,
+row locking), automatic deploy on merge to main, and zero cost.
 
 ## Decision
 - Backend: Render free web service (Django + gunicorn). Migrations run in the
   start command because the free tier has no shell.
-- Frontend: Render static site.
-- Database: Neon free Postgres via `DATABASE_URL`.
+- Frontend: Render static site, which rewrites `/api/*` to the backend so the
+  browser sees one origin ([ADR-015](015-session-cookie-auth.md)).
+  `CSRF_TRUSTED_ORIGINS` holds the frontend origin and CORS is not used in
+  production.
+- Database: Neon free Postgres through `DATABASE_URL`.
+
+The deploy check calls `/api/health/` through the frontend origin and expects
+JSON, because a missing rewrite returns `index.html` with status 200.
+
+## How we got here
+An own server (Contabo with Dokploy) was chosen first. It was dropped for Render
+and Neon: no sleeping or expiry on a server of one's own, but backups, patching
+and uptime would all be a solo developer's job.
 
 ## Alternatives considered
 - **Render Postgres (free)**: expires 30 days after creation, before grading.
-- **Railway**: one-time trial credit, then paid.
-- **Own VPS (Contabo + Dokploy)**: no expiry or cold start, but I own backups,
-  patching and uptime. Rejected for added operational risk.
+- **Railway**: a one-time trial credit, then paid.
+- **Own server**: see above.
 
 ## Trade-offs
-- Render free web services sleep after 15 minutes idle; the first request
-  takes about a minute. Mitigation: wake the site before demo or grading; the
-  README says so; the frontend shows a loading state.
-- Neon scales to zero after 5 minutes (short delay on first query).
-- Neon free: 1 GB storage, 100 compute-hours/month, 6-hour restore window, no
-  long-term backups. Seed data is reproducible from migrations.
-- Provider limits change; re-verify before final submission.
-- Cost note for the design document: free for the capstone; a paid Render
-  instance plus a paid Neon tier would be the production recommendation.
-
-
-> **Amendment 2026-10-13:** Production serves the API same-origin through a
-> Render static-site rewrite `/api/*` → backend (ADR-015 prerequisite a), with
-> `CSRF_TRUSTED_ORIGINS` set to the frontend origin; CORS is no longer used in
-> production. A deploy smoke test must call `/api/health/` through the
-> frontend origin and assert a JSON response (a missing rewrite returns
-> `index.html` with status 200). Fallback if the rewrite does not pass cookies:
-> serve the SPA from the Django service via WhiteNoise. The Neon schema is
-> reset once when `AUTH_USER_MODEL` changes (migrations regenerated).
+- Render free web services sleep after 15 minutes idle and the first request takes
+  about a minute. The app shows a waking-up screen
+  ([ADR-018](018-splash-instead-of-keep-alive.md)).
+- Neon scales to zero after 5 minutes (short delay on the first query). The free
+  tier has limited storage and compute hours, a short restore window and no
+  long-term backups. Provider limits change over time.
+- Free for this project. Production would use a paid Render instance and a paid
+  Neon tier.

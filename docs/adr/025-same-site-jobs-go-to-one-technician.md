@@ -1,7 +1,5 @@
 # ADR-025: A technician already on site is preferred for another job there
 
-Date: 2026-11-24 · Status: Accepted
-
 ## Context
 A dispatcher logged two jobs at the same address (an AC that will not cool and a
 thermostat that is dead). The planner sent two technicians to one building. For a
@@ -36,7 +34,7 @@ at least one job already.
   means to the planner.
 
 ## Trade-offs
-- TIME: "same place" is a travel-time threshold, so two flats in one building match
+- Time constraint: "same place" is a travel-time threshold, so two flats in one building match
   but so do two shops a block apart. The full-fidelity path is a shared site id on
   the job (set by the dispatcher or from the geocoder's building).
 - Both jobs need the skill. A technician who cannot do the second job is not chosen.

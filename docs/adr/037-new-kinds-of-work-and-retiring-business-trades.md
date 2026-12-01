@@ -1,7 +1,5 @@
 # ADR-037: Kinds of work the organization adds, and retiring three business trades
 
-Date: 2026-11-28 · Status: Accepted · Builds on ADR-034, ADR-035 and ADR-036
-
 ## Context
 A business may start doing work that is not on the preset list (solar panels, pool
 cleaning). Being able to add a skill on the technician form is not enough: the new-job
@@ -38,6 +36,6 @@ Furniture Stores describe shops, not the skills of a field technician.
 - Every custom skill shows up as a kind of work, even one a dispatcher meant only for
   technicians. Acceptable: it is one tap to ignore.
 - A migrated job loses its original trade name; it shows as Other work with a handyman
-  skill. Only demo data was in that state. **TIME.** Full fidelity: carry the old name
+  skill. Only test data was in that state. Time constraint: the fuller solution is to carry the old name
   across as a custom skill for each organization that used it.
 - Custom kinds of work cannot be renamed or removed from the interface (as ADR-035).

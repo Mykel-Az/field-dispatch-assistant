@@ -1,17 +1,14 @@
 # ADR-027: New jobs fit in the gaps between a technician's fixed jobs
 
-Date: 2026-11-26 · Status: Accepted · Amends ADR-026 (replaces its "TIME" shortcut)
-
 ## Context
-In production a dispatcher had assigned a fixed 2–4 pm breaker job to Aisha. At
+On the deployed app a dispatcher had assigned a fixed 2–4 pm breaker job to Aisha. At
 9 am he planned an urgent AC job. The planner put it at 4:11 pm, marked
 "Late · 480 min late". Two things looked wrong and both were real:
 - **"Late" on a job with no time window.** An urgent job has no customer window, but
   it carries the company's own promise (`URGENT_BUFFER_MINUTES`, 60): arrive within an
   hour of the job being logged, or of the day opening. That deadline was about 8:11
   am; 4:11 pm is 480 minutes after it. The 11 minutes is the drive, not the wait.
-- **Why not first?** ADR-026 made existing jobs hold the technician, but only as
-  "busy until the last one ends". New jobs could only go *after* everything, never in
+- **Why not first?** The first version of this rule (ADR-026) held a technician as "busy until the last one ends". New jobs could only go *after* everything, never in
   the free hours before a fixed job.
 
 ## Decision
@@ -31,15 +28,15 @@ In production a dispatcher had assigned a fixed 2–4 pm breaker job to Aisha. A
 
 ## Alternatives considered
 - **Re-order the whole day (true sequencing)**: could pull the 2 pm job earlier or
-  later. Fixed jobs are promises to customers; moving them is Sprint 3 sequencing
-  and a dispatcher's call.
+  later. Fixed jobs are promises to customers; moving them is a dispatcher's call.
 - **Pull only urgent jobs forward**: a normal job in a gap is equally right; the
   rule is about time, not urgency.
 
 ## Trade-offs
-- TIME: a commitment's start is the planned arrival, else the start of the customer's
+- Time constraint: a commitment's start is the planned arrival, else the start of the customer's
   window, else now. A hand-assigned any-time job with no estimate therefore blocks
   from now. Full fidelity: store an estimate when a job is assigned by hand.
-- TIME: drive time is checked to the next commitment only, not further on.
-- Greedy: the first gap that fits wins, not the best use of the day (gap choice
-  with total travel is Sprint 3 sequencing, S3c).
+- Time constraint: drive time is checked to the next commitment only, not further on.
+- Greedy: the first gap that fits wins, not the best use of the day (ordering is then improved by
+  [ADR-028](028-sequencing-nearest-next-never-later.md) and
+  [ADR-047](047-planner-tuning-local-search.md)).

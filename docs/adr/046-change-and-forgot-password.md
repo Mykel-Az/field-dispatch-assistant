@@ -1,7 +1,5 @@
 # ADR-046: Change password screen; a head dispatcher resets forgotten passwords
 
-Date: 2026-11-30 · Status: Accepted
-
 ## Context
 The API could change a signed-in user's password, and a head dispatcher could set a team member's, but neither was reachable from the screen, so a person who forgot their password had no way back in.
 

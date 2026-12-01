@@ -1,7 +1,5 @@
 # ADR-035: Custom skills, owned by one organization
 
-Date: 2026-11-28 · Status: Accepted · Builds on ADR-034
-
 ## Context
 The preset trades will not cover every business (pool cleaning, solar, pest
 control). A dispatcher must be able to add a skill on the technician form and the new-job
@@ -34,6 +32,6 @@ form, and the planner must still assign the job correctly.
 ## Trade-offs
 - Custom skills have no category rule, so they apply only where the dispatcher selects
   them on a job. Reasonable: a custom skill has no preset category.
-- Skills cannot be renamed or deleted from the interface. **TIME.** Full fidelity:
+- Skills cannot be renamed or deleted from the interface. Time constraint; the fuller solution:
   rename, retire, and merge duplicates.
 - Slightly different spellings ("Pool cleaning" vs "Pool clean") create two skills.

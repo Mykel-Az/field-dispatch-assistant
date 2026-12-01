@@ -1,7 +1,5 @@
 # ADR-018: Cold-start splash screen instead of a keep-alive job
 
-Date: 2026-11-03 · Status: Accepted
-
 ## Context
 The backend runs on a free Render web service (ADR-014) that sleeps when it
 is idle. The first request after a sleep is slow, and through the static
@@ -38,5 +36,4 @@ answers, then shows the app.
   open, requests fail the normal way (map polling shows its "last updated"
   indicator and retries, per ADR-009).
 - The "up to a minute" wording and the 90 s limit are our estimate, not a
-  measured figure. TIME: record real cold-start times from the live site and
-  adjust the text and limit.
+  measured figure. Real cold-start times from the live site should be used to adjust both.

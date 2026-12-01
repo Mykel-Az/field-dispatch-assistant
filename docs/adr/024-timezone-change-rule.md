@@ -1,7 +1,5 @@
 # ADR-024: The time zone cannot change while jobs are Assigned or Ongoing
 
-Date: 2026-11-19 · Status: Accepted · Amends [ADR-016](016-multi-tenancy-explicit-scoping.md) (organization settings)
-
 ## Context
 Every job time and working hour is on the organization's clock (an IANA zone).
 `scheduled_date` is the job's day on that clock, so "a job at 23:30 Chicago time"
@@ -18,8 +16,7 @@ technician to the right place at the wrong time.
    any job of that organization is Assigned or Ongoing. The message says how many.
    The error body carries `code` so the page can tell it from a stale-version 409.
    Nothing is saved (the check runs before any field is written).
-3. Allowed when no job is Assigned or Ongoing. Unassigned, Completed, Incomplete,
-   Failed and Canceled jobs are not blocked. The existing `rederive_dates` then moves
+3. Allowed when no job is Assigned or Ongoing. Unassigned, Completed, Incomplete and Canceled jobs are not blocked. The existing `rederive_dates` then moves
    fixed jobs to their new local day and gives unassigned flexible jobs a new
    window (ADR-021). Re-sending the current zone is not a change.
 4. The Organization page states the rule next to the field and shows the server
@@ -34,7 +31,7 @@ technician to the right place at the wrong time.
   jobs would make the zone permanently locked.
 
 ## Trade-offs
-- TIME: the check counts live jobs without locking them. A job assigned in the
+- Time constraint: the check counts live jobs without locking them. A job assigned in the
   same instant as the zone change can slip through. Full fidelity: take a shared
   lock on the organization row when a job becomes Assigned (in `transition`),
   with a fixed lock order against the organization PATCH, which already locks the

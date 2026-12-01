@@ -1,7 +1,5 @@
 # ADR-050: Carry-over of unfinished jobs
 
-Date: 2026-12-01 · Status: Accepted · Builds on [ADR-049](049-follow-up-date-and-closing-ongoing-jobs.md)
-
 ## Context
 A job nobody finished stayed on its old day, where neither the planner nor the dashboard's day view found it again.
 
@@ -15,6 +13,6 @@ A job nobody finished stayed on its old day, where neither the planner nor the d
 - Requeuing an Incomplete job by hand puts it on its follow-up day, or today if that has passed.
 - The dashboard (today view) also lists Assigned jobs from an earlier day as "Not reached on D", so the day after is still honest if the cron did not run.
 
-## Not done
-- No GPS or live position; the live map is a separate step.
+## Limits
+- No GPS position; the live map ([ADR-051](051-live-map.md)) uses logged actions.
 - The `DATABASE_URL` secret must be added to the GitHub repository by hand (see deployment.md).

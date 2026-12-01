@@ -1,16 +1,14 @@
 # ADR-023: Plan in deadline order, and never choose a late technician when another is on time
 
-Date: 2026-11-18 · Status: Accepted
-
 ## Context
-In the demo day, "Rooftop unit swap" (arrive 09:00-12:00, 3 h, high priority) was
+In a test day, "Rooftop unit swap" (arrive 09:00-12:00, 3 h, high priority) was
 planned before "Panel inspection" (arrive by 11:00, 1 h). The rooftop job took the
 technician's morning and Panel was planned for 13:02, 123 minutes late, although
 Rooftop could have waited until 11:30. The cause was the order: ADR-020 handled
 jobs by priority first, so a wide window beat a tight one. A second weakness:
 SCORE only added a late arrival to a weighted cost, so travel or load could
 outweigh it and a late technician could be chosen while another was on time.
-(Part of the demo's lateness was also the local fake geocoder, which scattered
+(Part of that lateness was also the local fake geocoder, which scattered
 addresses over 70 miles; it now stays inside one city.)
 
 ## Decision
@@ -36,22 +34,18 @@ addresses over 70 miles; it now stays inside one city.)
 - **Deadline order only**: simplest and best for lateness, but a high-priority
   job with a wide window loses its place to a normal one with a tight window when
   the daily limit binds. Priority would stop doing its one job.
-- **Fixed jobs first, flexible jobs after**: wrong in the demo (both are fixed),
+- **Fixed jobs first, flexible jobs after**: wrong in that case (both are fixed),
   and a fixed window can be wide.
 - **A lateness penalty large enough to always win**: a magic number that hides
   the rule. A rank is explicit and testable.
 
 ## Trade-offs
-- Still greedy: a job is appended to the end of a technician's day. It cannot
-  slot a short job into a gap before a long one, and it cannot see that a
-  different pairing would help a later job. Pass 2 repairs the common case only.
 - Pass 2 runs the pipeline twice; the cost is small (jobs x technicians per day).
-
-## S3c hook (available_slots)
-The single place that decides "when could this technician start this job" is
-`filtering._arrival`, which today uses one number, `free_at`. S3c replaces `free_at`
-with the technician's busy intervals and makes `_arrival` return the earliest gap
-that fits the job's duration inside its window. The same function then answers
-`available_slots()` (which times can be offered to a customer) and lets ASSIGN
-insert a job into a gap. Rules 2 and 3 do not change: they read the slack that
-`_arrival` produces.
+- Still greedy: it cannot see that a different pairing would help a later job.
+  Gaps between fixed jobs
+  ([ADR-027](027-new-jobs-fit-in-the-gaps-between-fixed-jobs.md)), sequencing
+  ([ADR-028](028-sequencing-nearest-next-never-later.md)) and a local search
+  ([ADR-047](047-planner-tuning-local-search.md)) were added later to recover part
+  of this.
+- Within the on-time candidates, a technician already on site is preferred
+  ([ADR-025](025-same-site-jobs-go-to-one-technician.md)).

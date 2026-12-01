@@ -1,7 +1,5 @@
 # ADR-028: Sequence each technician's day nearest-next, and never make it later
 
-Date: 2026-11-26 · Status: Accepted · Builds on ADR-027
-
 ## Context
 ASSIGN (ADR-023) decides who does a job, and places each job in the earliest gap of
 that technician's day (ADR-027), in the order it plans them. That order is by deadline, which keeps
@@ -13,7 +11,7 @@ route lines only on the plan page, not on the main dispatcher map.
 ## Decision
 A pure SEQUENCE stage (`dispatch_engine/sequencing.py`) runs after ASSIGN, per
 technician, over that run's new jobs only. Jobs already Assigned or Ongoing are fixed
-commitments (invariant 12, ADR-027): sequencing fits new jobs into the gaps between
+commitments (ADR-027): sequencing fits new jobs into the gaps between
 them through the same `filtering._arrival` that ASSIGN uses, so a reorder never
 moves an existing job and never lands on top of one.
 
@@ -43,17 +41,19 @@ joining Assigned and Ongoing stops in stop order, the same way the plan page doe
   step afterwards, which is harder to explain (ADR-003).
 - **Joint assign and sequence**: closer to optimal, much harder to test and explain
   (ADR-002).
-- **Road-following lines from a routing service (OSRM, OpenRouteService)**: they
-  look better, but add a network dependency with usage limits and no change to the
-  order. Parked; the lines are drawn straight and labelled as such.
+- **Road-following lines from a routing service (OSRM, OpenRouteService)**: they add a network dependency and do not change the order, so they were left out
+  of this decision. They were added later as an optional layer
+  ([ADR-048](048-road-lines-on-the-map.md)).
 
 ## Trade-offs
 - Still greedy: nearest-next can miss a better global order (the classic case is a
   line of stops where going to the nearest one first costs more driving overall).
   The safety net keeps ASSIGN's order in that case, so the cost is a missed
   improvement, never a worse day.
-- **TIME:** the choice is greedy per technician and checks the drive to the next
+- Time constraint: the choice is greedy per technician and checks the drive to the next
   commitment only, as ADR-027 does. Full fidelity: choose the order and the gaps
-  together over the whole day (S3c with an exact or local-search solver).
-- Travel is straight-line distance times a road factor (ADR-006), so "nearest" is
-  an estimate.
+  together over the whole day . A local search over each
+  technician's order was added afterwards
+  ([ADR-047](047-planner-tuning-local-search.md)).
+- Without a road provider, travel is straight-line distance times a road factor
+  ([ADR-006](006-haversine-distance-provider.md)), so "nearest" is an estimate.

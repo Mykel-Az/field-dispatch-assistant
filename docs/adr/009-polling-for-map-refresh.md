@@ -1,51 +1,34 @@
-# ADR-009: Polling (Tier 1) for map refresh
-
-Date: <fill in> · Status: Accepted
+# ADR-009: Polling every 30 seconds for live updates
 
 ## Context
-The dispatcher map must reflect job and assignment changes without live
-tracking. WebSockets/SSE add infrastructure that a free-tier host handles
+Dispatcher screens must reflect job and assignment changes. WebSockets and
+server-sent events add infrastructure that a sleeping free-tier host handles
 poorly.
 
 ## Decision
-Polling. The map refetches a thin payload (id, lat, lng, status,
-technician_id) after the dispatcher's own actions, on tab focus, and on an
-interval (5–10 s for the demo, configurable). Tier 1 = full thin refetch.
+Polling every 30 seconds (`POLL_INTERVAL_MS` in `usePolling.ts`), refetching a
+thin payload.
+
+- **Own actions do not wait.** Assign, pin, edit and cancel call
+  `notifyJobsChanged()`, so the dispatcher's screens and other tabs of the same
+  browser refresh at once. The interval only bounds how late someone else's change
+  appears.
+- **A hidden tab makes no requests.** Returning to the tab refreshes at once (the
+  tab-shown and focus events are merged within one second).
+- A "last updated" indicator is shown and failed requests are retried.
+
+## How we got here
+The first plan was a 5 to 10 second interval for demos. 30 seconds was chosen
+instead: jobs last an hour or more, so a 30 second delay changes no dispatcher
+decision, while 5 seconds would send six times as many requests and keep the free
+host and database awake for nothing ([ADR-018](018-splash-instead-of-keep-alive.md)).
 
 ## Alternatives considered
-- **SSE / WebSockets / webhooks**: lower latency, but more moving parts and
-  idle connections on a spinning-down free host.
-- **Tier 2** (`updated_at >= since`) and **Tier 3** (JobEvent log with cursor,
-  `GET /events?since=<id>`): documented scale paths, not built. If Tier 3 is
-  ever built, it must cover reassignment and resequencing events, not only
-  status changes, or replans would be missed by the map.
+- **SSE or WebSockets**: lower delay, but more moving parts and idle connections
+  on a host that sleeps.
+- **Fetch only changes since a timestamp, or an event log with a cursor**: the
+  upgrade paths, not built. An event log must include reassignment and
+  resequencing, not only status changes, or replans would be missed.
 
 ## Trade-offs
-- Wasted requests when nothing changed; fine at capstone scale.
-- The client shows a "last updated" indicator and retries on failure
-  (see failure-mode table).
-- The append-only status history is core regardless of tier.
-
-## Amendment (2026-11-19): the interval is 30 seconds
-The "5–10 s for the demo" above was never what shipped; the app polls every
-30 s (`POLL_INTERVAL_MS` in `usePolling.ts`), and this records why.
-
-- **Own actions do not wait for it.** Assign, pin, edit and cancel call
-  `notifyJobsChanged()`, so the dispatcher's own screens and other tabs of the
-  same browser refresh at once. The interval only bounds how late *someone
-  else's* change shows: a technician pressing Arrive or Complete, or a second
-  dispatcher.
-- **Those changes happen on a scale of minutes.** A job lasts an hour or more
-  and technicians move between jobs in tens of minutes; a 30 s lag changes no
-  decision a dispatcher makes from the map. At 5 s the page would send six
-  times the requests for a view nobody can act on faster.
-- **Cost.** One thin request every 30 s is two a minute per open tab. Every
-  request also keeps the free-tier host and database awake (ADR-018), which is
-  right while someone is looking at the map and wasteful when nobody is.
-- **A hidden tab makes no requests.** The timer keeps ticking but skips while
-  `document.visibilityState` is hidden. Coming back (tab shown or window
-  focused; both events fire, so they are merged within 1 s) refreshes at once,
-  so a returning dispatcher never waits up to 30 s for current data.
-
-Raise or lower it in one place if the demo shows it is wrong. If a live
-technician view is ever needed, that is the point to look at Tier 2/3 or SSE.
+- Some requests find nothing new. Acceptable at this scale.

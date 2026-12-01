@@ -1,7 +1,5 @@
 # ADR-040: Real road distances, as an optional plug-in
 
-Date: 2026-11-29 · Status: Accepted (TIME: built to be removable) · Builds on [ADR-006](006-haversine-distance-provider.md), [ADR-019](019-engine-never-sees-customer-details.md)
-
 ## Context
 Travel time is straight-line distance times 1.3 over an assumed speed. That is a stated
 estimate (`ROAD_FACTOR`). The engine already asks a `DistanceProvider` and does not know
@@ -20,8 +18,8 @@ how the answer is made, so road distances can replace the estimate by adding one
 5. The engine is untouched and still imports nothing outside the standard library.
 
 ## Alternatives considered
-- Distance-matrix call per run (one request, all pairs): fewer calls, but needs the planner
-  to ask for pairs in bulk. A later optimization, not needed for a plug-in.
+- **Distance-matrix call per run**: fewer calls, but the planner would have to ask for
+  pairs in bulk. A later optimization.
 - A paid map API: reliable, but needs a key and a budget.
 
 ## Trade-offs
@@ -29,6 +27,6 @@ how the answer is made, so road distances can replace the estimate by adding one
   names, phones and addresses, not coordinates). The public OSRM demo server is not for
   production use; use a self-hosted or keyed service.
 - The call budget means a very large day may be partly straight line.
-- **Not verified here:** a live call. Tested with an injected fetch only.
+- Automated tests use an injected fetch, not a live routing server.
 - Removal: delete `roads/`, `api/services/distance.py`, and restore `HaversineProvider`
   at the five call sites in `scheduling.py`.

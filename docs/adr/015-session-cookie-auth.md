@@ -1,13 +1,11 @@
 # ADR-015: Django session-cookie authentication
 
-Date: 2026-10-13 · Status: Accepted · Supersedes the auth part of ADR-001
-
 ## Context
 Users are dispatchers and technicians of real companies. Access must be
 revocable immediately (a fired technician, a compromised account), role and
 organization must never be stale, and no credential should be readable by
-page JavaScript (XSS). A token-based design (DRF token, JWT, access+refresh)
-was considered first.
+page JavaScript (XSS). A token-based design (DRF token, JWT, access and refresh tokens) was considered
+first and replaced by sessions for these reasons.
 
 ## Decision
 Django session authentication (`SessionAuthentication`), HttpOnly + Secure +
@@ -24,10 +22,7 @@ SameSite=Lax cookie, DB-backed sessions.
 a. **First-party cookies.** The frontend calls the API same-origin: a Render
    static-site rewrite `/api/*` → backend in production, a Vite dev proxy
    locally. onrender.com is on the Public Suffix List, so cookies cannot be
-   shared across the two Render hostnames. **Unverified:** Render's docs allow
-   a full URL as a rewrite destination but do not document header/cookie
-   behaviour. A time-boxed spike must prove `Set-Cookie` and `X-CSRFToken`
-   pass through before any auth UI is built. Fallbacks: serve the built SPA
+   shared across the two Render hostnames. Render's documentation did not describe cookie behaviour through a rewrite, so it was tested on the deployed site before relying on it; sign-in and sessions work through the rewrite. Fallbacks, had it failed: serve the built SPA
    from the Django service via WhiteNoise (one service, one origin), or a
    custom domain with a shared parent.
 b. **CSRF.** `GET /api/auth/csrf/` sets the `csrftoken` cookie; the SPA sends
@@ -44,8 +39,7 @@ d. **Login throttling** (per IP and per email), counters in a DB-backed cache
    so they are shared across gunicorn workers.
 e. **Scaling.** DB sessions are shared across instances, so they scale
    horizontally. The upgrade path is `cached_db` / Redis sessions plus a
-   `clearsessions` job. TIME: no cleanup job now; expired rows accumulate
-   slowly.
+   `clearsessions` job. No cleanup job yet (time constraint), so expired rows accumulate slowly.
 f. **Users with no organization (superuser)** are rejected by the API login
    and get 403 from every tenant endpoint. Superusers use Django admin only.
 

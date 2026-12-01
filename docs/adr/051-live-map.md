@@ -1,7 +1,5 @@
 # ADR-051: Live map
 
-Date: 2026-12-01 · Status: Accepted · Builds on [ADR-048](048-road-lines-on-the-map.md), [ADR-049](049-follow-up-date-and-closing-ongoing-jobs.md)
-
 ## Context
 The dispatcher could see planned routes but not how the day was going.
 
@@ -13,6 +11,6 @@ The dispatcher could see planned routes but not how the day was going.
 - One colour per technician (the same as the plan map). The part travelled is a bright solid line and the part still to go is a darker, grayer solid line of the same colour. No dashed or dotted lines. With `ROAD_PROVIDER_URL` set both follow the roads (ADR-048).
 - Click a technician (map or list) to highlight their route (others fade) and list their stops; a dropdown shows one technician only.
 
-## Not done
+## Limits
 - Real GPS positions: a separate story (needs the technician's phone to report, and consent).
 - Other days: Live is today only; the Jobs mode still shows any day.

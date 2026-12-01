@@ -1,7 +1,5 @@
 # ADR-017: Roles, immutability and globally unique email
 
-Date: 2026-10-13 · Status: Accepted
-
 ## Context
 Three kinds of people use an organization, and mistakes in who can do what
 are security problems. Jobs and history refer to users as actors, so a user's
@@ -28,7 +26,7 @@ meaning must not change over time.
   `is_superuser`, enforced by a CheckConstraint) and uses Django admin only.
 
 ## Alternatives considered
-- **Promote/demote roles**: needs audit rules and re-validation of invariants
+- **Promote/demote roles**: needs audit rules and re-validation of rules
   on every change; privilege escalation surface.
 - **Users in several organizations (membership table)**: right for
   contractors who work for two companies; large change to every query and to
@@ -39,6 +37,6 @@ meaning must not change over time.
 - One email, one organization. A person working for two companies needs two
   emails.
 - No role change without a new account, so history stays unambiguous.
-- TIME: no invitation or password-reset emails. A head sets the initial
-  password; a forgotten head password is reset by the platform superuser in
-  Django admin. Upgrade: invitation + reset emails.
+- No invitation or password-reset emails. A head sets passwords and resets
+  forgotten ones ([ADR-046](046-change-and-forgot-password.md)); if the only head
+  forgets theirs, an operator resets it from the command line.

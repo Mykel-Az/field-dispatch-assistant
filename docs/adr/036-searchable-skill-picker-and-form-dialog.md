@@ -1,9 +1,7 @@
 # ADR-036: A searchable skill picker, and the technician form in a window
 
-Date: 2026-11-28 · Status: Accepted · Builds on ADR-034 and ADR-035
-
 ## Context
-Fifteen preset skills plus custom ones as a wall of checkboxes looked crowded and got
+A long list of preset and custom skills as a wall of checkboxes looked crowded and got
 worse with every skill added. The technician form also opened inline above the list, so
 the form and the table ran together.
 
@@ -33,6 +31,6 @@ the form and the table ran together.
 ## Trade-offs
 - The job form's skills sit inside the collapsed "Set automatically" block, so they stay
   out of the way until needed.
-- The picker matches by substring, not by fuzzy spelling. **TIME.** Full fidelity: fuzzy
+- The picker matches by substring, not by fuzzy spelling. Time constraint; the fuller solution: fuzzy
   matching and a "recently used" group.
 - Only the technician form is in a window. The job form is long and stays a page.
