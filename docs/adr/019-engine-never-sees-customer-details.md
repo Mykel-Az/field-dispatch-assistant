@@ -1,16 +1,11 @@
 # ADR-019: The planning engine never sees customer details
 
-Date: 2026-11-23 · Status: Accepted · Written after the fact: the rule has been
-enforced by the adapter and a test since the engine was built (S2-4), and
-earlier ADRs and code comments already cite it.
-
 ## Context
 The engine plans a day from where jobs are, when they must start, how long they
 take and what skills they need. It does not need to know *who* the customer is.
 Meanwhile the places that handle engine data are the least controlled ones: debug
 logs on a hosted service, test failures printed in CI, Hypothesis counterexamples,
-and, in the Sprint 3 stretch, wording explanations with an AI model, which would
-send text to an outside provider. A customer's name, phone number and street
+and any outside service the app might send data to. A customer's name, phone number and street
 address are personal data of people who never agreed to any of that.
 
 ## Decision
@@ -26,8 +21,7 @@ address are personal data of people who never agreed to any of that.
    `api/services/scheduling` write ids and numbers only: no labels, no names.
 4. Explanations are built from structured reasons (codes with numbers). The
    sentence uses the job title and the technician's name, and is shown only
-   inside the same organization (ADR-016). Any future AI wording takes the
-   structured reasons, not the stored sentence, and the same rule applies to it.
+   inside the same organization (ADR-016). Anything that rewords them later must start from the structured reasons.
 5. A test (`test_the_engine_never_sees_customer_details`) builds a job with a
    known name, phone and address and asserts none appears in the engine view.
 
@@ -50,3 +44,6 @@ address are personal data of people who never agreed to any of that.
   is staff data, not customer data, and stays inside the organization.
 - Anything new the engine needs (for example a customer's access hours) must be
   added to the types on purpose, with a reason, not read off the model.
+
+- With the optional road provider ([ADR-040](040-real-road-distances-plug-and-play.md)),
+  coordinates (never names, phones or addresses) are sent to the routing server.

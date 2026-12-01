@@ -1,7 +1,5 @@
 # ADR-032: Offer times for a new job (read-only available slots)
 
-Date: 2026-11-27 · Status: Accepted · Builds on ADR-027
-
 ## Context
 A customer on the phone asks "when could someone come?" The dispatcher should not have
 to create a job, run the planner and undo it to find out. The planner already knows how
@@ -22,7 +20,7 @@ skills, soonest first. It books nothing and writes nothing.
 
 ## Alternatives
 - **Offer fixed appointment windows (8-10, 10-12...).** Rejected: the planner works in
-  minutes; rounding would hide gaps. **TIME** to build a booking layer.
+  minutes; rounding would hide gaps. A booking layer was not built (time constraint).
 - **Hold the slot while the customer decides.** Rejected: it needs expiry and
   concurrency rules for a feature that only answers a question.
 
@@ -30,5 +28,5 @@ skills, soonest first. It books nothing and writes nothing.
 - An offered time can be gone a minute later. The endpoint is advice, and assigning
   still goes through the planner or Assign, which check again.
 - The time shown is the technician's earliest start, not a promise of an arrival window.
-- No screen yet: the endpoint is the deliverable. **TIME.** Full fidelity: a slot picker
+- No screen yet: the endpoint is the deliverable. Time constraint; the fuller solution: a slot picker
   on the job page that assigns the chosen technician.

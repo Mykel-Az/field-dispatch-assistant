@@ -1,56 +1,47 @@
 # ADR-034: Preset trades as skills, and minor/major jobs
 
-Date: 2026-11-28 · Status: Accepted · Builds on the category rules (CandidateSkillRule)
-
-> Update (ADR-037): Nurseries & Gardening, Florists and Furniture Stores were retired as
-> not technician skills. Twelve trades remain; rows below that mention them are history.
-
 ## Context
-Three skills (HVAC, Electrical, Appliance Repair) were too few for a real field-service
-business, and one skill per job category was too strict: a small electrical fix (change a
-socket) can be done by a handyman or an appliance technician, while rewiring a panel must
-be done by an electrician.
+Three skills were too few for a field-service business, and one skill per job
+category was too strict: a handyman can change a socket, but only an electrician
+should rewire a panel.
 
 ## Decision
-- **Fifteen preset skills**, named like the trades a dispatcher recognises: Contractors &
-  Handymen, Plumbers, Electricians, Heating & Air Conditioning, Appliances and Repair,
-  Roofing, Locksmiths, Painters, Landscaping, Nurseries & Gardening, Florists, Tree
-  Services, Home Cleaning, Furniture Stores, Movers. The three original skills were
-  renamed in place, so existing technicians, jobs and rules keep working.
-- **Fifteen job categories**, one per trade; each has exactly one *specialist* skill.
-- **Each job is Minor or Major** (`Job.complexity`, default Major). A major job accepts
-  the specialist only. A minor job also accepts the category's *helper* skills
+- **Twelve preset trades** as skills, each with a matching job category:
+  Contractors & Handymen, Plumbers, Electricians, Heating & Air Conditioning,
+  Appliances and Repair, Roofing, Locksmiths, Painters, Landscaping, Tree Services,
+  Home Cleaning, Movers. Each category has one specialist skill.
+- **Each job is Minor or Major** (default Major). A major job accepts the
+  specialist only. A minor job also accepts helper skills
   (`CandidateSkillRule.minor_only`).
-- The planner is unchanged: it already matches a technician's skills against the job's
-  acceptable skills. Minor/major only decides which skills are pre-selected when the job
-  is created; the dispatcher can still tick any skills by hand.
-- `GET /job-categories/` returns, for each category, the skill ids for a major and a
-  minor job, so the form pre-selects from the server's rules instead of keeping its own
-  copy (this removes the old name table in the frontend).
+- The planner is unchanged: it matches technician skills to the job's acceptable
+  skills. Minor or major only decides which skills are pre-selected; the dispatcher
+  can still tick any.
+- `GET /job-categories/` returns the skill ids for each category, so the form
+  follows the server's rules.
 
-### Helper mapping (data, in migration 0014; edit it to change who may do a minor job)
-| Category | Specialist | Also accepted for a minor job |
-|---|---|---|
-| Electricians | Electricians | Contractors & Handymen, Appliances and Repair |
-| Heating & Air Conditioning, Appliances and Repair, Plumbers, Roofing, Locksmiths, Painters | itself | Contractors & Handymen |
-| Landscaping | Landscaping | Nurseries & Gardening |
-| Nurseries & Gardening, Tree Services | itself | Landscaping |
-| Furniture Stores | itself | Movers |
-| Contractors & Handymen, Florists, Home Cleaning, Movers | itself | none |
+### Who may also do a minor job (data, editable without code changes)
+| Category | Also accepted for a minor job |
+|---|---|
+| Electricians | Contractors & Handymen, Appliances and Repair |
+| Heating & Air Conditioning, Appliances and Repair, Plumbers, Roofing, Locksmiths, Painters | Contractors & Handymen |
+| Tree Services | Landscaping |
+| Contractors & Handymen, Landscaping, Home Cleaning, Movers | none |
 
-## Alternatives
-- **One flat skill list, no minor/major.** Rejected: a handyman could never take a small
-  electrical job, or an electrician would be wasted on a socket.
-- **Skill levels (beginner, expert) per technician.** Rejected: more to maintain and to
-  explain; the job-side rule gives the same result with one table.
-- **Forms to create and edit skills.** Creating a skill is built (ADR-035, per
-  organization). Editing the preset rules is not: they are shared by every organization.
-  **TIME.** Full fidelity: a rules editor per organization.
+## How we got here
+Fifteen trades were seeded first. Florists, Nurseries & Gardening and Furniture
+Stores describe businesses, not technician skills, so they were retired
+([ADR-037](037-new-kinds-of-work-and-retiring-business-trades.md)).
+
+## Alternatives considered
+- **One flat skill list**: a handyman could never take a small electrical job, or an
+  electrician would be wasted on a socket.
+- **Skill levels per technician**: more to maintain and explain; the job-side rule
+  gives the same result with one table.
 
 ## Trade-offs
-- The helper mapping is my default, not a trade standard; a business may disagree. It is
-  data, so changing it needs no code.
-- Several categories (Florists, Furniture Stores, Nurseries) are businesses more than
-  skills; they are included as asked and behave like any other trade.
-- Default durations per category are rough starting estimates (the existing TIME shortcut).
-- Existing jobs become Major, the stricter reading, so no job suddenly accepts more people.
+- The helper mapping is a sensible default, not a trade standard.
+- Preset rules are shared by every organization and cannot be edited in the app.
+  Organizations add their own skills instead
+  ([ADR-035](035-custom-skills-per-organization.md)).
+- Default job durations are rough estimates.
+- Existing jobs became Major, so none suddenly accepted more people.

@@ -290,3 +290,72 @@ def test_assignments_are_listed_in_the_order_the_day_runs():
     sequenced, _ = plan_and_sequence(jobs, [busy])
     arrivals = [a.estimated_arrival for a in sequenced.assignments]
     assert arrivals == sorted(arrivals)
+
+
+# ---- local search (ADR-047) ---------------------------------------------------
+def _ids(route):
+    return [s.job.id for s in route.stops]
+
+
+def _improved(jobs, order):
+    from dispatch_engine.sequencing import _improve, _simulate
+
+    start = _simulate([jobs[i] for i in order], tech(), make_config(), DISTANCE, NOW)
+    return start, _improve(start, tech(), make_config(), DISTANCE, NOW)
+
+
+def test_the_local_search_straightens_a_zigzag_and_drives_less():
+    jobs = {i: job(i, i * 3, end=480) for i in (1, 2, 3, 4)}
+    start, better = _improved(jobs, [3, 1, 4, 2])  # a zigzag along one road
+    assert _ids(better) == [1, 2, 3, 4]
+    assert better.travel_total < start.travel_total
+    assert better.late_minutes <= start.late_minutes
+
+
+def test_the_local_search_leaves_a_good_order_alone():
+    jobs = {i: job(i, i * 3, end=480) for i in (1, 2, 3)}
+    _, better = _improved(jobs, [1, 2, 3])
+    assert _ids(better) == [1, 2, 3]
+
+
+def test_the_local_search_never_makes_a_route_later():
+    # Job 1 is due soon and far; driving the near ones first is shorter but makes it late.
+    jobs = {1: job(1, 20, end=45), 2: job(2, 1, end=480), 3: job(3, 2, end=480)}
+    start, better = _improved(jobs, [1, 2, 3])
+    assert better.late_minutes <= start.late_minutes
+    assert _ids(better)[0] == 1
+
+
+def test_the_local_search_keeps_an_urgent_job_in_front():
+    jobs = {
+        1: job(1, 30, end=480, is_urgent=True),
+        2: job(2, 1, end=480),
+        3: job(3, 2, end=480),
+    }
+    _, better = _improved(jobs, [1, 2, 3])
+    # [2, 3, 1] would drive less in total, but the urgent job goes first.
+    assert _ids(better)[0] == 1
+
+
+def test_the_local_search_is_skipped_for_an_unrealistically_long_day():
+    from dispatch_engine.sequencing import _LOCAL_SEARCH_MAX_STOPS
+
+    n = _LOCAL_SEARCH_MAX_STOPS + 1
+    jobs = {i: job(i, (i * 7) % 13 + 1, end=480) for i in range(1, n + 1)}
+    start, better = _improved(jobs, list(range(1, n + 1)))
+    assert _ids(better) == _ids(start)
+
+
+def test_the_local_search_gives_the_same_answer_every_time():
+    jobs = {i: job(i, (i * 5) % 11 + 1, end=480) for i in range(1, 7)}
+    runs = [_ids(_improved(jobs, [6, 5, 4, 3, 2, 1])[1]) for _ in range(3)]
+    assert runs[0] == runs[1] == runs[2]
+
+
+def test_a_stop_is_never_timed_before_the_one_driven_just_before_it():
+    # The busy technician is free at 11:00 and far from the workstation. Putting the near
+    # job last would "time" it at 09:02 (before they are free): not a drivable order.
+    busy = tech(free_at=at(120), position=Location(30.0, -97.0 + 40 / 59.9))
+    sequenced, _ = plan_and_sequence([job(1, 41, end=480), job(2, 1, end=480)], [busy])
+    assert sequenced.assignments[0].job_id == 1
+    assert sequenced.assignments[0].estimated_arrival >= at(120)

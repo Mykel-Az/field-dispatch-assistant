@@ -7,9 +7,15 @@ interface Props {
   jobTitle: string;
   busy: boolean;
   error: string;
-  onSend: (reason: string) => void;
+  /** `followUp` is the day it will be done (YYYY-MM-DD); empty for "can't be done". */
+  onSend: (reason: string, followUp: string) => void;
   onClose: () => void;
 }
+
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => isoDay(new Date());
+const tomorrow = () => isoDay(new Date(Date.now() + 24 * 3600 * 1000));
 
 /**
  * Why the job could not be finished. The reason is required: the dispatcher reads it
@@ -20,6 +26,7 @@ export default function ReasonDialog({ kind = 'incomplete', jobTitle, busy, erro
   const notViable = kind === 'not_viable';
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
+  const [followUp, setFollowUp] = useState(tomorrow);
   const field = useRef<HTMLTextAreaElement>(null);
   const closing = useRef(onClose);
   useEffect(() => {
@@ -50,7 +57,11 @@ export default function ReasonDialog({ kind = 'incomplete', jobTitle, busy, erro
       setMissing(true);
       return;
     }
-    onSend(reason.trim());
+    if (!notViable && !followUp) {
+      setMissing(true);
+      return;
+    }
+    onSend(reason.trim(), notViable ? '' : followUp);
   }
 
   return (
@@ -83,7 +94,24 @@ export default function ReasonDialog({ kind = 'incomplete', jobTitle, busy, erro
             }}
           />
         </label>
-        {missing && <p role="alert" className={ui.error}>Say what went wrong.</p>}
+        {!notViable && (
+          <label className={ui.label}>
+            Day it will be done
+            <input
+              type="date"
+              className={ui.input}
+              value={followUp}
+              min={today()}
+              disabled={busy}
+              onChange={(e) => setFollowUp(e.target.value)}
+            />
+          </label>
+        )}
+        {missing && (
+          <p role="alert" className={ui.error}>
+            {!reason.trim() ? 'Say what went wrong.' : 'Pick the day it will be done.'}
+          </p>
+        )}
         {error && <p role="alert" className={ui.error}>{error}</p>}
         <div className="grid gap-2">
           <button type="submit" className={`${ui.btnDanger} min-h-14 text-base`} disabled={busy}>

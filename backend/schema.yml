@@ -458,6 +458,74 @@ paths:
               schema:
                 $ref: '#/components/schemas/JobDetail'
           description: ''
+  /api/jobs/{id}/close/:
+    post:
+      operationId: jobs_close_create
+      description: Close an Ongoing job the technician left open (ADR-049).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this job.
+        required: true
+      tags:
+      - jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobClose'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobClose'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobClose'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetail'
+          description: ''
+  /api/jobs/{id}/follow-up/:
+    post:
+      operationId: jobs_follow_up_create
+      description: Change the day an Incomplete job will be done.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this job.
+        required: true
+      tags:
+      - jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobFollowUp'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobFollowUp'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobFollowUp'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetail'
+          description: ''
   /api/jobs/{id}/force-assign/:
     post:
       operationId: jobs_force_assign_create
@@ -597,6 +665,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/JobDetail'
           description: ''
+  /api/live/:
+    get:
+      operationId: live_retrieve
+      description: |-
+        GET /live/?date=: each technician's day as logged: stops done, stops to go, and the
+        place of their last action (not GPS).
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      tags:
+      - live
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveDay'
+          description: ''
   /api/map/jobs/:
     get:
       operationId: map_jobs_retrieve
@@ -723,6 +814,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Organization'
+          description: ''
+  /api/routes/road/:
+    post:
+      operationId: routes_road_create
+      tags:
+      - routes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoadRouteInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RoadRouteInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RoadRouteInput'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadRoute'
           description: ''
   /api/schedule/:
     get:
@@ -981,13 +1098,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TechnicianIncomplete'
+              $ref: '#/components/schemas/TechnicianNotViable'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TechnicianIncomplete'
+              $ref: '#/components/schemas/TechnicianNotViable'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TechnicianIncomplete'
+              $ref: '#/components/schemas/TechnicianNotViable'
         required: true
       security:
       - sessionAuth: []
@@ -1366,9 +1483,12 @@ components:
           type: string
         customer_name:
           type: string
+        note:
+          type: string
       required:
       - customer_name
       - id
+      - note
       - priority
       - status
       - title
@@ -1572,11 +1692,25 @@ components:
         location_label:
           type: string
           readOnly: true
+        follow_up_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        carried_over_count:
+          type: integer
+          readOnly: true
+        attention_reason:
+          type: string
+          readOnly: true
       required:
       - address
+      - attention_reason
+      - carried_over_count
       - category
       - complexity
       - customer_name
+      - follow_up_date
       - geocode_status
       - id
       - is_urgent
@@ -1644,6 +1778,25 @@ components:
       - major_skill_ids
       - minor_skill_ids
       - value
+    JobClose:
+      type: object
+      description: A dispatcher closes an Ongoing job the technician left open.
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        outcome:
+          type: string
+        reason:
+          type: string
+          maxLength: 500
+        follow_up_date:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - outcome
+      - version
     JobCreate:
       type: object
       description: POST /jobs/. No organization, status, technician, version or lat/lng.
@@ -1775,6 +1928,17 @@ components:
         location_label:
           type: string
           readOnly: true
+        follow_up_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        carried_over_count:
+          type: integer
+          readOnly: true
+        attention_reason:
+          type: string
+          readOnly: true
         description:
           type: string
           readOnly: true
@@ -1815,6 +1979,8 @@ components:
       required:
       - acceptable_skills
       - address
+      - attention_reason
+      - carried_over_count
       - category
       - complexity
       - created_at
@@ -1822,6 +1988,7 @@ components:
       - customer_phone
       - description
       - estimated_duration_minutes
+      - follow_up_date
       - geocode_status
       - history
       - id
@@ -1838,6 +2005,18 @@ components:
       - status
       - technician
       - title
+      - version
+    JobFollowUp:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        follow_up_date:
+          type: string
+          format: date
+      required:
+      - follow_up_date
       - version
     JobForceAssign:
       type: object
@@ -1965,6 +2144,127 @@ components:
       description: |-
         * `status` - Status change
         * `edit` - Edit
+    LiveDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        as_of:
+          type: string
+          format: date-time
+        office:
+          allOf:
+          - $ref: '#/components/schemas/LiveOffice'
+          nullable: true
+        technicians:
+          type: array
+          items:
+            $ref: '#/components/schemas/LiveTechnician'
+      required:
+      - as_of
+      - date
+      - office
+      - technicians
+    LiveOffice:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+      required:
+      - lat
+      - lng
+    LivePosition:
+      type: object
+      description: 'Last logged action, not GPS: `kind` is "job" or "office".'
+      properties:
+        kind:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        at:
+          type: string
+          format: date-time
+          nullable: true
+        job_id:
+          type: integer
+          nullable: true
+        label:
+          type: string
+      required:
+      - at
+      - job_id
+      - kind
+      - label
+      - lat
+      - lng
+    LiveStop:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        title:
+          type: string
+        status:
+          type: string
+        state:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        arrived_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        estimated_arrival:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - arrived_at
+      - completed_at
+      - estimated_arrival
+      - job_id
+      - lat
+      - lng
+      - state
+      - status
+      - title
+    LiveTechnician:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        position:
+          allOf:
+          - $ref: '#/components/schemas/LivePosition'
+          nullable: true
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/LiveStop'
+      required:
+      - id
+      - name
+      - position
+      - stops
     Login:
       type: object
       properties:
@@ -2508,6 +2808,35 @@ components:
       - full_name
       - organization_name
       - password
+    RoadRoute:
+      type: object
+      properties:
+        line:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+          nullable: true
+      required:
+      - line
+    RoadRouteInput:
+      type: object
+      properties:
+        points:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+            maxItems: 2
+            minItems: 2
+          maxItems: 25
+          minItems: 2
+      required:
+      - points
     RoleEnum:
       enum:
       - head_dispatcher
@@ -2693,7 +3022,11 @@ components:
         reason:
           type: string
           maxLength: 500
+        follow_up_date:
+          type: string
+          format: date
       required:
+      - follow_up_date
       - reason
     TechnicianInput:
       type: object
@@ -2805,9 +3138,22 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        follow_up_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        carried_over_count:
+          type: integer
+          readOnly: true
+        attention_reason:
+          type: string
+          readOnly: true
       required:
       - address
       - arrived_at
+      - attention_reason
+      - carried_over_count
       - category
       - completed_at
       - customer_name
@@ -2815,6 +3161,7 @@ components:
       - description
       - estimated_arrival
       - estimated_duration_minutes
+      - follow_up_date
       - id
       - is_urgent
       - lat
@@ -2828,6 +3175,14 @@ components:
       - slot_start
       - status
       - title
+    TechnicianNotViable:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - reason
     TimezoneEnum:
       enum:
       - America/New_York

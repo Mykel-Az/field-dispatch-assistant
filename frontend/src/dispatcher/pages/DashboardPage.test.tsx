@@ -39,8 +39,8 @@ const full: Dashboard = {
     { id: 2, name: 'Idle Ida', jobs: 0, done: 0, minutes: 0 },
   ],
   attention: [
-    { id: 7, title: 'Fix AC', status: 'unassigned', priority: 'high', customer_name: 'Ada' },
-    { id: 8, title: 'Leaky tap', status: 'unassigned', priority: 'normal', customer_name: 'Bo' },
+    { id: 7, title: 'Fix AC', status: 'unassigned', priority: 'high', customer_name: 'Ada', note: 'Left ongoing since 29 Nov' },
+    { id: 8, title: 'Leaky tap', status: 'unassigned', priority: 'normal', customer_name: 'Bo', note: '' },
   ],
   week: week(2),
 };
@@ -112,6 +112,11 @@ describe('DashboardPage', () => {
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/jobs/7', '/jobs/8']);
     expect(links[0].textContent).toContain('High priority');
     expect(links[0].textContent).toContain('Unassigned');
+  });
+
+  it('shows the note under a job that needs a look', async () => {
+    await mount();
+    expect(host.textContent).toContain('Left ongoing since 29 Nov');
   });
 
   it('shows each technician’s load, and says an idle one has no jobs', async () => {

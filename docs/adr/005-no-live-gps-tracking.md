@@ -1,7 +1,5 @@
 # ADR-005: No live GPS tracking
 
-Date: <fill in> · Status: Accepted
-
 ## Context
 A dispatcher map is useful, but live technician tracking needs mobile
 background location, privacy handling and a push or streaming channel.

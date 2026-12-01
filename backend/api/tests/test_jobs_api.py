@@ -177,7 +177,7 @@ def test_list_shape_and_isolation(dispatcher_a, org_a, org_b):
     assert set(row) == {
         "id", "title", "customer_name", "address", "postal_code", "category", "complexity",
         "is_urgent", "priority", "status", "technician", "scheduled_date",
-        "slot_start", "slot_end", "slot_is_fixed", "geocode_status", "location_label",
+        "slot_start", "slot_end", "slot_is_fixed", "geocode_status", "location_label", "follow_up_date", "carried_over_count", "attention_reason",
     }  # fmt: skip
 
 

@@ -15,6 +15,8 @@ import BackLink from '../../shared/components/BackLink';
 import { ui } from '../../shared/ui';
 import AssignPanel from '../components/AssignPanel';
 import JobForm from '../components/JobForm';
+import { CarryOverNotice } from '../components/CarryOverNotice';
+import { CloseJobPanel, FollowUpPanel } from '../components/CloseJobPanel';
 import LocationPanel from '../components/LocationPanel';
 import { durationText } from '../../shared/duration';
 
@@ -174,6 +176,8 @@ export default function JobPage() {
         <StatusBadge status={job.status} />
       </div>
 
+      <CarryOverNotice job={job} />
+
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid gap-5">
           <section className={ui.card}>
@@ -250,6 +254,11 @@ export default function JobPage() {
 
           {!editing && (
             <LocationPanel job={job} onChanged={(next) => (next ? setJob(next) : void load())} />
+          )}
+
+          {!editing && job.status === 'ongoing' && <CloseJobPanel job={job} onChanged={setJob} />}
+          {!editing && job.status === 'incomplete' && (
+            <FollowUpPanel job={job} onChanged={setJob} />
           )}
 
           {!editing && isJobStatus(job.status) && CANCELABLE.has(job.status) && (

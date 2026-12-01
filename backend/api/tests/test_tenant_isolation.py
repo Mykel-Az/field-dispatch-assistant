@@ -21,6 +21,8 @@ OBJECT_ID_FOR = {
     ),
     "/api/jobs/{pk}/": lambda owner: make_job(owner.organization).pk,
     "/api/jobs/{pk}/cancel/": lambda owner: make_job(owner.organization).pk,
+    "/api/jobs/{pk}/close/": lambda owner: make_job(owner.organization).pk,
+    "/api/jobs/{pk}/follow-up/": lambda owner: make_job(owner.organization).pk,
     "/api/jobs/{pk}/assign/": lambda owner: make_job(owner.organization).pk,
     "/api/jobs/{pk}/unassign/": lambda owner: make_job(owner.organization).pk,
     "/api/jobs/{pk}/force-assign/": lambda owner: make_job(owner.organization).pk,

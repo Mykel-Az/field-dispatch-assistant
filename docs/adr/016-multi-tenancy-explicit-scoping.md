@@ -1,7 +1,5 @@
 # ADR-016: Multi-tenancy with explicit organization scoping
 
-Date: 2026-10-13 · Status: Accepted
-
 ## Context
 The product serves several companies. One company must never read or change
 another's data, and must not even learn that a record exists.
@@ -17,7 +15,11 @@ foreign key.
 - Another organization's object returns 404; wrong role returns 403 (role is
   checked before object lookup); unauthenticated returns 401. A same-org
   technician asking for another technician's job gets 404.
-- Skill, CandidateSkillRule and GeocodeCache are global, not tenant-scoped.
+- CandidateSkillRule, GeocodeCache and the preset skills are shared by everyone.
+  Custom skills belong to one organization
+  ([ADR-035](035-custom-skills-per-organization.md)).
+- The organization time zone is locked while jobs are Assigned or Ongoing
+  ([ADR-024](024-timezone-change-rule.md)).
 - The engine receives per-organization configuration as plain data and never
   imports Organization.
 - Safety net: an enumeration test hits every tenant-model endpoint as an
@@ -29,7 +31,7 @@ foreign key.
   isolation, but migrations, connection handling and the single free Neon
   database make it costly to operate.
 - **Postgres row-level security**: good defence in depth; needs per-request
-  session variables. Documented upgrade, not built (TIME).
+  session variables. Documented upgrade, not built (time constraint).
 - **Thread-local current tenant + auto-filtering manager**: invisible global
   state; it breaks silently in background work and tests, and a forgotten
   reset leaks data across tenants.
@@ -38,9 +40,6 @@ foreign key.
 - A forgotten `for_organization` is a leak. Mitigation: the mixin is the only
   way views get querysets, plus the enumeration test in CI.
 - Cross-tenant foreign keys are prevented in services and by tests. A
-  database-level composite foreign key is the full-fidelity path (TIME).
-- Global tables mean one organization cannot define private skills. Upgrade:
-  an organization-scoped skill table.
-
-## Amendment (2026-11-19)
-The organization time zone is locked while jobs are Assigned or Ongoing: see [ADR-024](024-timezone-change-rule.md).
+  database-level composite foreign key is the full-fidelity path (time constraint).
+- Skills were first all global, so no organization could define its own. Custom
+  skills were added later (ADR-035); the rules for preset trades are still shared.

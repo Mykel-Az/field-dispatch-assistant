@@ -1,7 +1,5 @@
 # ADR-029: Force-assign an urgent job, bumping what stands in the way
 
-Date: 2026-11-27 · Status: Accepted · Implements ADR-011
-
 ## Context
 A no-heat call for an elderly customer cannot wait for the next planning run, and the
 technician who can get there fastest may already be booked solid. Dispatchers do this
@@ -13,14 +11,14 @@ job lost or a day inconsistent.
 `POST /jobs/{id}/force-assign/` gives an urgent, Unassigned job to a technician the
 dispatcher chose. The pure rule lives in `dispatch_engine/bumping.py`; the writes in
 `api/services/scheduling.force_assign`.
-- If the technician reaches the job by its deadline (the urgent SLA, ADR-022), nothing
+- If the technician reaches the job by its deadline (the urgent deadline), nothing
   else changes.
 - If not, jobs they have **not started** are sent back to the queue, one at a time,
   until it fits. Only a bump that brings them there sooner is made, so a low-priority
   job that is not in the way stays. The one to go first is the lowest priority, then
   the one with the most slack, then the lowest id.
-- Never bumped: a job already Ongoing, and any other urgent job. This is the named
-  exception to the frozen-job rule (invariant 12): a forced assignment may release an
+- Never bumped: a job already Ongoing, and any other urgent job. This is the named exception to the frozen-job rule
+  ([ADR-011](011-urgent-job-preemption.md)): a forced assignment may release an
   Assigned job, but never one that has started.
 - Not finding a way to make it is an expected outcome, not an error: the job is
   assigned anyway and shown as late, with a warning in the dialog.
@@ -44,6 +42,6 @@ dispatcher chose. The pure rule lives in `dispatch_engine/bumping.py`; the write
 
 ## Trade-offs
 - The bump choice is greedy (one job at a time), not the least disruptive set.
-  **TIME.** Full fidelity: choose the smallest set of jobs, weighted by customer impact.
+  Time constraint; the fuller solution: choose the smallest set of jobs, weighted by customer impact.
 - The urgent job's own explanation is stored; a bumped job's is cleared when it returns
   to the queue (as for any job), and its history row carries the reason.

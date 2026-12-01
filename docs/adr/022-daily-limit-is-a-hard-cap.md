@@ -1,9 +1,7 @@
 # ADR-022: The daily limit is a hard cap for planned work
 
-Date: 2026-11-15 · Status: Accepted · Supersedes the "soft preference" sentence in ADR-012
-
 ## Context
-ADR-012 made `max_jobs_per_tech_per_day` a soft preference. In practice a soft
+`max_jobs_per_tech_per_day` began as a soft preference. In practice a soft
 number is invisible: the planner quietly gave someone five jobs and nobody could
 tell why. The business wants to say "three a day" and have that hold, except in
 an emergency.
@@ -31,5 +29,5 @@ The old `over_target` scoring weight is gone: the cap replaces it.
 ## Trade-offs
 - A hard cap can leave work unassigned when the day is full. That is the point:
   the plan says so, with a reason, instead of overloading someone.
-- Counting only jobs already on a technician's day (TIME): a job assigned by
-  hand counts, a job on a different day does not.
+- The limit counts jobs on that technician's day, including those assigned by hand;
+  jobs on other days do not count.

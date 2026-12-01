@@ -5,7 +5,7 @@ import pytest
 from api.models import JobStatusHistory, Skill
 from api.services import jobs as job_service
 
-from .conftest import client_for, make_job, technician_of
+from .conftest import TOMORROW, client_for, make_job, technician_of
 
 
 def patch(user, job, data):
@@ -111,11 +111,19 @@ def test_edit_rows_do_not_break_the_technicians_repeat_of_incomplete(
     job_service.transition(job, "assigned", dispatcher_a, technician=technician)
     job_service.arrive_job(job=job, technician=technician, actor=technician_a)
     job_service.incomplete_job(
-        job=job, technician=technician, actor=technician_a, reason="No answer"
+        job=job,
+        technician=technician,
+        actor=technician_a,
+        reason="No answer",
+        follow_up_date=TOMORROW,
     )
     assert patch(dispatcher_a, job, {"title": "Edited after"}).status_code == 200
     again = job_service.incomplete_job(
-        job=job, technician=technician, actor=technician_a, reason="No answer"
+        job=job,
+        technician=technician,
+        actor=technician_a,
+        reason="No answer",
+        follow_up_date=TOMORROW,
     )
     assert again.status == "incomplete"  # the repeat is still answered, not refused
 

@@ -17,9 +17,6 @@ in plain English, and re-plans when the day changes. Built as the MSSE
 | Architecture decisions | [docs/adr/](docs/adr/README.md) |
 | Demo recording | _TODO: add link_ |
 
-> **Cold start:** the app is on free-tier hosting. After 15 minutes idle the
-> backend sleeps and the first request can take about a minute. Open the live
-> app once and wait for "API: ok" before using it.
 
 ## What it does
 
@@ -31,11 +28,11 @@ preview of what it bumps, a job that runs over restates the arrival times of the
 technician's later stops (never their order or owner), and a technician who drops
 out returns their jobs to the queue to be planned again. Each assignment comes
 with an explanation. A dispatcher map shows job status and each technician's
-route (straight lines, not roads), the plan page compares the planner with a
-round-robin baseline, `available-slots` answers "when could someone come?", and
-there is a dark mode. Distances are straight-line over real coordinates.
+route (along roads when a routing server is configured, straight lines otherwise),
+a live view of the day, the dashboard compares the planner with a round-robin baseline, `available-slots` answers "when could someone come?", and
+there is a dark mode. Distances are straight-line estimates unless a routing server is configured.
 
-Out of scope, by design: live GPS, live routing APIs, multi-day optimisation,
+Out of scope, by design: live GPS, multi-day optimisation,
 true optimal solving. See the ADRs for why.
 
 ## Tech stack

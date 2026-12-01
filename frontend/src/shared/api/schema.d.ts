@@ -277,6 +277,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{id}/close/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Close an Ongoing job the technician left open (ADR-049). */
+        post: operations["jobs_close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}/follow-up/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Change the day an Incomplete job will be done. */
+        post: operations["jobs_follow_up_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{id}/force-assign/": {
         parameters: {
             query?: never;
@@ -342,6 +376,26 @@ export interface paths {
         put?: never;
         /** @description Take an assigned job back to the unassigned queue. */
         post: operations["jobs_unassign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description GET /live/?date=: each technician's day as logged: stops done, stops to go, and the
+         *     place of their last action (not GPS).
+         */
+        get: operations["live_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -420,6 +474,22 @@ export interface paths {
         head?: never;
         /** @description The requester's own organization. There is no id in the URL on purpose. */
         patch: operations["organization_partial_update"];
+        trace?: never;
+    };
+    "/api/routes/road/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["routes_road_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/schedule/": {
@@ -789,6 +859,7 @@ export interface components {
             status: string;
             priority: string;
             customer_name: string;
+            note: string;
         };
         DashboardDay: {
             /** Format: date */
@@ -870,6 +941,10 @@ export interface components {
             readonly slot_is_fixed: boolean;
             readonly geocode_status: components["schemas"]["GeocodeStatusEnum"];
             readonly location_label: string;
+            /** Format: date */
+            readonly follow_up_date: string | null;
+            readonly carried_over_count: number;
+            readonly attention_reason: string;
         };
         /** @description Who made a change. A system action has no actor (changed_by is null). */
         JobActor: {
@@ -888,6 +963,14 @@ export interface components {
             label: string;
             major_skill_ids: number[];
             minor_skill_ids: number[];
+        };
+        /** @description A dispatcher closes an Ongoing job the technician left open. */
+        JobClose: {
+            version: number;
+            outcome: string;
+            reason?: string;
+            /** Format: date */
+            follow_up_date?: string | null;
         };
         /** @description POST /jobs/. No organization, status, technician, version or lat/lng. */
         JobCreate: {
@@ -936,6 +1019,10 @@ export interface components {
             readonly slot_is_fixed: boolean;
             readonly geocode_status: components["schemas"]["GeocodeStatusEnum"];
             readonly location_label: string;
+            /** Format: date */
+            readonly follow_up_date: string | null;
+            readonly carried_over_count: number;
+            readonly attention_reason: string;
             readonly description: string;
             readonly customer_phone: string | null;
             readonly estimated_duration_minutes: number;
@@ -948,6 +1035,11 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
             readonly history: components["schemas"]["JobHistory"][];
+        };
+        JobFollowUp: {
+            version: number;
+            /** Format: date */
+            follow_up_date: string;
         };
         /** @description POST /jobs/{id}/force-assign/. `dry_run` asks what would be bumped, and writes nothing. */
         JobForceAssign: {
@@ -998,6 +1090,54 @@ export interface components {
          * @enum {string}
          */
         KindEnum: "status" | "edit";
+        LiveDay: {
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            as_of: string;
+            office: components["schemas"]["LiveOffice"] | null;
+            technicians: components["schemas"]["LiveTechnician"][];
+        };
+        LiveOffice: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+        };
+        /** @description Last logged action, not GPS: `kind` is "job" or "office". */
+        LivePosition: {
+            kind: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: date-time */
+            at: string | null;
+            job_id: number | null;
+            label: string;
+        };
+        LiveStop: {
+            job_id: number;
+            title: string;
+            status: string;
+            state: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: date-time */
+            arrived_at: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /** Format: date-time */
+            estimated_arrival: string | null;
+        };
+        LiveTechnician: {
+            id: number;
+            name: string;
+            position: components["schemas"]["LivePosition"] | null;
+            stops: components["schemas"]["LiveStop"][];
+        };
         Login: {
             /** Format: email */
             email: string;
@@ -1224,6 +1364,12 @@ export interface components {
             full_name: string;
             password: string;
         };
+        RoadRoute: {
+            line: number[][] | null;
+        };
+        RoadRouteInput: {
+            points: number[][];
+        };
         /**
          * @description * `head_dispatcher` - Head Dispatcher
          *     * `dispatcher` - Dispatcher
@@ -1299,6 +1445,8 @@ export interface components {
         };
         TechnicianIncomplete: {
             reason: string;
+            /** Format: date */
+            follow_up_date: string;
         };
         TechnicianInput: {
             skill_ids: number[];
@@ -1342,6 +1490,13 @@ export interface components {
             readonly arrived_at: string | null;
             /** Format: date-time */
             readonly completed_at: string | null;
+            /** Format: date */
+            readonly follow_up_date: string | null;
+            readonly carried_over_count: number;
+            readonly attention_reason: string;
+        };
+        TechnicianNotViable: {
+            reason: string;
         };
         /**
          * @description * `America/New_York` - Eastern
@@ -1782,6 +1937,62 @@ export interface operations {
             };
         };
     };
+    jobs_close_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this job. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobClose"];
+                "application/x-www-form-urlencoded": components["schemas"]["JobClose"];
+                "multipart/form-data": components["schemas"]["JobClose"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+        };
+    };
+    jobs_follow_up_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this job. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobFollowUp"];
+                "application/x-www-form-urlencoded": components["schemas"]["JobFollowUp"];
+                "multipart/form-data": components["schemas"]["JobFollowUp"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+        };
+    };
     jobs_force_assign_create: {
         parameters: {
             query?: never;
@@ -1894,6 +2105,27 @@ export interface operations {
             };
         };
     };
+    live_retrieve: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveDay"];
+                };
+            };
+        };
+    };
     map_jobs_retrieve: {
         parameters: {
             query?: {
@@ -1995,6 +2227,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Organization"];
+                };
+            };
+        };
+    };
+    routes_road_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoadRouteInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["RoadRouteInput"];
+                "multipart/form-data": components["schemas"]["RoadRouteInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadRoute"];
                 };
             };
         };
@@ -2219,9 +2476,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TechnicianIncomplete"];
-                "application/x-www-form-urlencoded": components["schemas"]["TechnicianIncomplete"];
-                "multipart/form-data": components["schemas"]["TechnicianIncomplete"];
+                "application/json": components["schemas"]["TechnicianNotViable"];
+                "application/x-www-form-urlencoded": components["schemas"]["TechnicianNotViable"];
+                "multipart/form-data": components["schemas"]["TechnicianNotViable"];
             };
         };
         responses: {

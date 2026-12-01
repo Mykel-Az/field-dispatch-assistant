@@ -179,7 +179,7 @@ describe('TechnicianHome', () => {
     await act(async () => {
       host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-    expect(api.incompleteJob).toHaveBeenCalledWith(1, 'No access to the roof');
+    expect(api.incompleteJob).toHaveBeenCalledWith(1, 'No access to the roof', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     expect(host.querySelector('#job-1')).toBeNull();
     expect(host.textContent).toContain('Reported. The dispatcher has been told.');

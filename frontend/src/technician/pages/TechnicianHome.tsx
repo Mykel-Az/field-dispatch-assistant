@@ -55,7 +55,7 @@ export default function TechnicianHome() {
   }, []);
   usePolling(refresh);
 
-  async function run(job: TechnicianJob, action: Action, reason = '') {
+  async function run(job: TechnicianJob, action: Action, reason = '', followUp = '') {
     sending.current = true;
     setBusy(true);
     setMessage('');
@@ -68,7 +68,7 @@ export default function TechnicianHome() {
           : action === 'complete'
             ? await completeJob(job.id)
             : action === 'incomplete'
-              ? await incompleteJob(job.id, reason)
+              ? await incompleteJob(job.id, reason, followUp)
               : await notViableJob(job.id, reason);
       setJobs((current) => afterAction(current ?? [], updated));
       setAsking(null);
@@ -145,7 +145,7 @@ export default function TechnicianHome() {
           jobTitle={asking.title}
           busy={busy}
           error={dialogError}
-          onSend={(reason) => void run(asking, askKind, reason)}
+          onSend={(reason, followUp) => void run(asking, askKind, reason, followUp)}
           onClose={() => setAsking(null)}
         />
       )}

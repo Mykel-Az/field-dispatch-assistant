@@ -25,7 +25,7 @@ service plus one static site; the static site proxies `/api/*` to the backend
 | `NUM_PROXIES` | `1` (confirm with the S1-1e spike) |
 | `GEOCODER_CLASS` | `geocoding.nominatim.CachedNominatimGeocoder` |
 | `NOMINATIM_USER_AGENT` | `FieldDispatch/1.0 (your-email)`, required by the Nominatim usage policy |
-| `ROAD_PROVIDER_URL` | unset (straight-line distance). An OSRM-compatible server turns real road distances on (ADR-040) |
+| `ROAD_PROVIDER_URL` | unset (straight-line distance and straight lines on the maps). An OSRM-compatible server turns on real road distances (ADR-040) and solid road-following lines on the maps (ADR-048). The public demo server `https://router.project-osrm.org` works for a demo (light use only, no guarantee); use your own server for real use |
 | `SECURE_SSL_REDIRECT` | unset (on). Set `false` only to switch the redirect off if it misbehaves |
 
 ## Check it after a deploy
@@ -59,3 +59,19 @@ against the production settings, so a broken deploy configuration fails the PR.
 
 
 Forgotten passwords: a head dispatcher resets anyone's password on the Team page. If the only head dispatcher forgot theirs, run `python manage.py changepassword their@email` in the deploy shell.
+
+## Nightly carry-over (ADR-050)
+
+Unfinished jobs move to the next day by themselves. Render's cron jobs are paid, so the
+schedule runs on **GitHub Actions** (free): `.github/workflows/carry-over.yml` runs
+`python manage.py carry_over_jobs` every day at 05:15 UTC, against the Neon database.
+
+One-time setup: GitHub repo, Settings, Secrets and variables, Actions, **New repository
+secret** named `DATABASE_URL` with the same Neon connection string the web service uses. Test it
+with Actions, "Nightly carry-over", **Run workflow**; the log prints one line per organization.
+
+Good to know: GitHub can start a scheduled run some minutes late (harmless: the job uses each
+organization's own clock and running it twice changes nothing), and it pauses schedules in a
+public repo with no activity for 60 days (press Enable on the Actions tab). Without any
+schedule nothing breaks: older jobs wait and the dashboard's "Needs a look" lists the flagged ones.
+You can also run it by hand from any shell with the same variables.

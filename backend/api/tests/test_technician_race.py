@@ -8,7 +8,7 @@ from django.db import connection
 from api.models import Job, JobStatus, JobStatusHistory
 from api.services import jobs as job_service
 
-from .conftest import make_job, technician_of
+from .conftest import TOMORROW, make_job, technician_of
 
 pytestmark = [
     pytest.mark.skipif(
@@ -95,7 +95,11 @@ def test_the_same_incomplete_sent_twice_at_once_is_one_change(
     results = run_together(
         [
             lambda: job_service.incomplete_job(
-                job=job, technician=me, actor=technician_a, reason="No access"
+                job=job,
+                technician=me,
+                actor=technician_a,
+                reason="No access",
+                follow_up_date=TOMORROW,
             )
         ]
         * 2

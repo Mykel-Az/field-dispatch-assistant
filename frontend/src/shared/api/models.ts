@@ -87,6 +87,9 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 // --- jobs: derived from the generated schema (`npm run api:types`) ---
 export type Dashboard = components['schemas']['Dashboard'];
+export type LiveDay = components['schemas']['LiveDay'];
+export type LiveTechnician = components['schemas']['LiveTechnician'];
+export type LiveStop = components['schemas']['LiveStop'];
 export type DayMetrics = components['schemas']['DayMetrics'];
 export type PlanMetrics = components['schemas']['PlanMetrics'];
 export type ScheduleResult = components['schemas']['ScheduleResult'];

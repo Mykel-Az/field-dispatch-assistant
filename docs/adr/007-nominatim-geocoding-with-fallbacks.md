@@ -1,7 +1,5 @@
 # ADR-007: Nominatim geocoding, cached, with manual fallback
 
-Date: <fill in> · Status: Accepted
-
 ## Context
 Jobs are created from addresses; the engine needs coordinates. Public
 geocoders are rate limited and can time out or return ambiguous results.
@@ -14,8 +12,10 @@ outcome: ambiguous or failed lookups fall back to a manual map pin or an
 "approximate" flag. A `FakeGeocoder` is used in all tests and CI; only the
 parsing logic of `NominatimGeocoder` is tested against saved fixtures.
 
-## Invariant
-A job is never Assigned while `geocode_status` is pending or failed (#16).
+A job is never Assigned while `geocode_status` is pending or failed.
+
+If the full address finds nothing, looser forms of it are tried
+([ADR-044](044-geocoding-fallbacks-and-jobs-list.md)).
 
 ## Alternatives considered
 - **Paid geocoder (Google, Mapbox)**: more reliable, but needs billing and
@@ -27,7 +27,7 @@ A job is never Assigned while `geocode_status` is pending or failed (#16).
 - Nominatim has no SLA. Mitigation: caching, manual fallback, and a documented
   scaling path (self-hosted Nominatim or a paid provider) that is not built.
 
-## Amendment (2026-11-19): real responses
+## Checking against real responses
 The hand-written fixtures pin the parser's rules, but a hand-written fixture can
 only match what we think Nominatim sends. `python -m geocoding.capture_real_fixtures`
 saves raw answers for four public landmarks (house, street, postcode, no match)

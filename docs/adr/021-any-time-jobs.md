@@ -1,7 +1,5 @@
 # ADR-021: "Any time that day" jobs are a movable window
 
-Date: 2026-11-15 · Status: Accepted
-
 ## Context
 Some customers agree to a day, not a time. Forcing a dispatcher to invent a
 window (say 9:00-11:00) makes the plan look rigid and the SLA numbers wrong:
@@ -23,12 +21,12 @@ keeps the window it was planned in. Urgent jobs do not take a day.
 
 ## Alternatives considered
 - **A null window meaning "anytime"**: every reader would need a special case,
-  and invariant 7 (non-urgent jobs have a slot) would need a hole.
+  and the rule that non-urgent jobs have a window would need a hole.
 - **Let the client compute the window**: duplicates time-zone logic in the
   browser and drifts when opening hours change.
 
 ## Trade-offs
 - The window is a snapshot of the hours at save time, refreshed on change for
-  unassigned jobs only (TIME). Full fidelity would re-plan assigned jobs too.
-- The engine does not yet move a flexible job to make room for a fixed one. The
-  flag is stored and passed through so Sprint 3 sequencing can use it.
+  unassigned jobs only (time constraint). Re-planning assigned jobs too would be the fuller solution.
+- A job already Assigned is treated as a commitment and is not moved to make room,
+  even if its window is flexible ([ADR-027](027-new-jobs-fit-in-the-gaps-between-fixed-jobs.md)).

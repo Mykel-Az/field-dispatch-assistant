@@ -1,14 +1,20 @@
 # ADR-045: AI assist removed before submission
 
-Date: 2026-11-30 · Status: Accepted · Supersedes [ADR-039](039-ai-assist-suggestion-only.md)
-
 ## Context
-ADR-039 added an optional AI plug-in (suggested job fields, plan summaries). In manual testing the suggestion always failed and the summary always fell back to the standard wording. The live provider could not be diagnosed in the time left, and the tests only covered a fake provider.
+The optional AI feature ([ADR-039](039-ai-assist-suggestion-only.md)) did not work
+in manual testing: the job suggestion always failed and the plan summary always fell
+back to standard wording. The live provider could not be diagnosed in the time
+left, and the automated tests covered only a fake provider.
 
 ## Decision
-Remove the feature entirely: the `ai` package, the three endpoints, the per-organization switches (migration 0020 drops the two columns), the settings and throttle scope, the Suggest button, the day-summary button and the Settings checkboxes. The planner never depended on it, so nothing else changes.
+Remove it entirely: the package, its endpoints, the organization switches, the
+settings and the buttons. The planner never depended on it.
 
-## Consequences
-- Nothing in the product sends data to an outside AI service.
-- The grounded-text idea and the plug-in structure stay documented in ADR-039 as design history.
-- Listed as cut work in `design-and-testing.md` (future work).
+## Alternatives considered
+- **Ship it switched off**: unverified code and controls would remain in a product
+  that could not demonstrate them.
+
+## Trade-offs
+- The product loses the intake shortcut and the plain summary. Both are listed as
+  future work.
+- Nothing in the product sends data to an AI service.

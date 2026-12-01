@@ -2,11 +2,12 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { MapContainer, Marker, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { MapPin } from '../api/client';
 import StatusPin from '../components/StatusPin';
 import { isJobStatus } from '../status';
 import OfficeMarker from './OfficeMarker';
+import RoadPolyline from './RoadPolyline';
 import type { RouteLine } from './routeLines';
 import type { LatLng } from './PinMap';
 
@@ -49,7 +50,7 @@ interface Props {
   onSelect: (id: number) => void;
   /** The office, drawn on the map and included when fitting the view. */
   office?: LatLng | null;
-  /** One dashed line per technician and day, in stop order (straight lines, not roads). */
+  /** One solid line per technician and day, in stop order (straight lines until the road service answers). */
   routes?: RouteLine[];
   height?: number | string;
 }
@@ -70,11 +71,7 @@ export default function JobsMap({ pins, selectedId, onSelect, office = null, rou
         <FitToPins pins={pins} office={office} />
         {office && <OfficeMarker at={office} />}
         {routes.map((r) => (
-          <Polyline
-            key={r.key}
-            positions={r.line}
-            pathOptions={{ color: r.color, weight: 3, opacity: 0.85, dashArray: '8 8' }}
-          />
+          <RoadPolyline key={r.key} positions={r.line} color={r.color} />
         ))}
         {ordered.map((p) => (
           <Marker

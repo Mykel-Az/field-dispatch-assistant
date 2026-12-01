@@ -2,12 +2,14 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from .notification_views import NotificationsReadView, NotificationsView
+from .road_views import RoadRouteView
 from .views import (
     ChangePasswordView,
     DashboardView,
     GeocodeLookupView,
     JobCategoriesView,
     JobViewSet,
+    LiveMapView,
     LoginView,
     LogoutView,
     MapJobsView,
@@ -48,6 +50,7 @@ urlpatterns = [
     path("map/jobs/", MapJobsView.as_view(), name="map-jobs"),
     path("organization/", OrganizationView.as_view(), name="organization"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("live/", LiveMapView.as_view(), name="live-map"),
     path("schedule/", ScheduleView.as_view(), name="schedule"),
     path("schedule/metrics/", ScheduleMetricsView.as_view(), name="schedule-metrics"),
     path(
@@ -74,6 +77,7 @@ urlpatterns = [
         TechnicianIncompleteView.as_view(),
         name="technician-job-incomplete",
     ),
+    path("routes/road/", RoadRouteView.as_view(), name="road-route"),
     path("notifications/", NotificationsView.as_view(), name="notifications"),
     path(
         "notifications/read/",

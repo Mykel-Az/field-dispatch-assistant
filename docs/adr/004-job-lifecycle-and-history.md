@@ -1,60 +1,64 @@
-# ADR-004: Explicit job lifecycle with append-only status history
-
-Date: <fill in> · Status: Accepted, amended by [ADR-043](043-incomplete-rests-no-failed-and-field-notifications.md) (no Failed status; Incomplete rests)
+# ADR-004: Explicit job lifecycle with append-only history
 
 ## Context
-Dispatching, replanning, the technician page and the audit trail all depend on
-a precise definition of what state a job is in and what can happen next.
+Dispatching, replanning, the technician page and the audit trail all depend on a
+precise definition of what state a job is in and what can happen next.
 
 ## Decision
-Statuses: Unassigned → Assigned → Ongoing → Completed / Incomplete / Failed /
-Canceled.
-- Completed, Failed and Canceled are terminal and never re-enter the queue.
-- Incomplete is the only non-terminal outcome. It returns to the queue with a
-  recorded reason.
-- Every change must match an edge in the state-transition table (State
-  pattern). Anything else is rejected with 409/422.
-- `JobStatusHistory` is append-only, one row per status change.
-- Updates are idempotent (e.g. `/arrive`) and concurrent edits are caught by
-  a `version` column (optimistic locking, 409 on conflict).
-- A partial unique index enforces one Ongoing job per technician.
+Six statuses, with a transition table (State pattern):
+
+| From | May move to |
+|---|---|
+| Unassigned | Assigned, Canceled |
+| Assigned | Unassigned, Ongoing, Canceled |
+| Ongoing | Completed, Incomplete |
+| Incomplete | Unassigned, Canceled |
+| Completed | nothing (terminal) |
+| Canceled | nothing (terminal) |
+
+- Incomplete and Canceled require a reason. Anything outside the table is
+  refused.
+- `JobStatusHistory` is append-only. Each status change adds a row. Each saved
+  edit adds one row (`kind="edit"`, `changes` = `{field: [before, after]}`); a
+  save that changes nothing adds nothing. Edit history can hold customer details
+  and never reaches the engine ([ADR-019](019-engine-never-sees-customer-details.md)).
+- Repeating an action answers 200 with the job as it is. A job in the wrong state
+  answers 409 `illegal_transition`. Concurrent edits are caught by a `version`
+  column (409).
+- A partial unique index allows one Ongoing job per technician. A second Arrive
+  is refused with 409 `another_job_ongoing`; the technician row is locked first,
+  so two requests take turns.
 
 ## Who may move a job
-Every edge has exactly one kind of caller. Technician endpoints only ever touch the
-caller's own jobs; any other job, in any organization, answers 404 (not 403, so
-ids are not revealed). Repeating an action answers 200 with the job as it is;
-a job in the wrong state answers 409 `illegal_transition`.
+Technician endpoints only touch the caller's own jobs; any other job answers 404
+so ids are not revealed.
 
 | Move | Who | Through |
 |---|---|---|
-| Unassigned → Assigned | dispatcher, or the planner on their behalf | `POST /jobs/{id}/assign/`, `POST /schedule/generate/` |
-| Assigned → Unassigned | dispatcher; the system when a technician is deactivated | `POST /jobs/{id}/unassign/` |
-| Assigned → Ongoing | the assigned technician only | `POST /technician/me/jobs/{id}/arrive/` |
-| Ongoing → Completed | the same technician | `POST /technician/me/jobs/{id}/complete/` |
-| Ongoing → Incomplete → Unassigned | the same technician, reason required | `POST /technician/me/jobs/{id}/incomplete/` (two history rows) |
-| Unassigned or Assigned → Canceled | dispatcher, reason required | `POST /jobs/{id}/cancel/` |
-| Ongoing → Failed | nobody yet: the edge exists, no endpoint (Sprint 3 if needed) | none |
+| Unassigned → Assigned | dispatcher, or the planner on their behalf | `POST /jobs/{id}/assign/`, `/force-assign/`, `POST /schedule/generate/` |
+| Assigned → Unassigned | dispatcher; the system on deactivation, plan again, bump or carry-over | `POST /jobs/{id}/unassign/` and those actions |
+| Assigned → Ongoing | the assigned technician | `POST /technician/me/jobs/{id}/arrive/` |
+| Ongoing → Completed | the technician, or a dispatcher closing it | `/complete/`, `POST /jobs/{id}/close/` |
+| Ongoing → Incomplete | the technician, or a dispatcher closing it | `/incomplete/`, `/not-viable/`, `/close/` |
+| Incomplete → Unassigned | dispatcher, or carry-over on the follow-up day | `POST /jobs/{id}/unassign/` |
+| Unassigned, Assigned or Incomplete → Canceled | dispatcher, reason required | `POST /jobs/{id}/cancel/` |
 
-A second Arrive while another job is Ongoing is refused with 409
-`another_job_ongoing`. The technician's row is locked first, so two requests take
-turns; the partial unique index is the backstop.
+## How we got here
+1. The first model also had **Failed**, and Incomplete returned to the queue at
+   once. Testing showed Incomplete lasted an instant, so nobody could see it, and
+   Failed could not be reached. Failed was removed and Incomplete now waits
+   ([ADR-043](043-incomplete-rests-no-failed-and-field-notifications.md)).
+2. History first recorded status changes only, so edits to address, priority or
+   window left no trace. Edit rows were added.
+3. Follow-up days and dispatcher close came next
+   ([ADR-049](049-follow-up-date-and-closing-ongoing-jobs.md)), then carry-over
+   ([ADR-050](050-carry-over-of-unfinished-jobs.md)).
 
 ## Alternatives considered
-- **Free-form status field**: easy, but invalid states become possible and the
-  explanation/audit story disappears.
+- **Free-form status field**: invalid states become possible and the audit story
+  disappears.
 - **Event sourcing**: powerful, but far beyond what this project needs.
 
 ## Trade-offs
-- More code up front (transition table, history writes). In return the
-  invariants become testable at the DB and API level.
-
-## Amendment (2026-11-24): edits are history too
-History was status changes only, so changing a job's address, priority or window left
-no trace. Edits now add one row per save (`kind="edit"`, `changes` = `{field:
-[before, after]}`, skills by name). A save that changes nothing adds nothing. A pin
-or a re-lookup of the location adds a `location` change. Edit rows keep the job's
-status in `from_status` and `to_status` and have no reason. Status rows are
-`kind="status"`; the "last two status rows" logic ignores edit rows. The history
-visible to dispatchers can hold customer details; it never reaches the engine
-(ADR-019).
-
+- More code up front (transition table, history writes). In return the rules are
+  testable at the database and API level.

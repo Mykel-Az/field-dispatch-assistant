@@ -1,33 +1,27 @@
-# ADR-006: Haversine distance behind a DistanceProvider interface
-
-Date: <fill in> · Status: Accepted
+# ADR-006: Distance behind a DistanceProvider interface
 
 ## Context
-Scoring and sequencing need distances and travel-time estimates. Road routing
-APIs add cost, rate limits, network failure modes and test flakiness.
+Scoring and sequencing need distances and travel times. Road routing services add
+cost, rate limits, network failures and flaky tests.
 
 ## Decision
-Great-circle (haversine) distance times a configurable assumed speed, behind a
-`DistanceProvider` interface (Strategy). The engine never knows how distance
-is computed. Distances are computed live and never cached as a matrix.
+The engine asks a `DistanceProvider` (Strategy) and never knows how the answer is
+made. The default is great-circle (haversine) distance in miles, times a road
+factor of 1.3, divided by speed (30 mph). The product is US only, hence miles.
+
+## How we got here
+1. The first version divided straight-line distance by speed. That made every job
+   look on time, because roads are longer than straight lines, so the 1.3 road
+   factor was added.
+2. A real road provider was later added as an optional plug-in with straight line
+   as the fallback ([ADR-040](040-real-road-distances-plug-and-play.md)). Only
+   the new class and the one place that chooses a provider changed the behaviour.
 
 ## Alternatives considered
-- **Routing API (OSRM, Google, Mapbox)**: more accurate, but adds an external
-  dependency and cost to the hot path. Documented as a stretch only.
-- **Precomputed road-distance matrix**: stretch; cut first if behind schedule.
+- **A routing service as the only source** (OSRM, Google, Mapbox): more accurate,
+  but an external dependency on the critical path.
+- **Precomputed road-distance matrix**: more to build and keep fresh.
 
 ## Trade-offs
-- Straight-line distance underestimates real travel. Mitigation: assumed-speed
-  config and a stated limitation in the design document.
-- Swapping in a road-distance provider later touches one class.
-
-## Amendment (Nov 4): units, default speed and road factor
-
-Distances are in miles and speed in mph (US only). When the organization sets
-no speed, 30 mph is assumed. Travel time is straight-line miles times a road
-factor of 1.3, divided by speed, because roads are longer than straight lines
-and an unadjusted estimate makes every job look on time.
-
-**TIME:** 30 mph and 1.3 are estimates, not measured values. The full-fidelity
-path is a road-distance provider behind the same interface; nothing else
-changes. Until then the design document states the limitation.
+- 30 mph and 1.3 are estimates, not measurements. This is a stated limitation
+  whenever the road provider is off.

@@ -11,6 +11,7 @@ import type {
   Page,
   RegisterInput,
   Dashboard,
+  LiveDay,
   DayMetrics,
   JobCategoryInfo,
   ScheduleResult,
@@ -38,6 +39,11 @@ export const register = (input: RegisterInput) => post<User>('/auth/register/', 
 export const logout = () => post<void>('/auth/logout/');
 export const changePassword = (current_password: string, new_password: string) =>
   post<void>('/auth/change-password/', { current_password, new_password });
+
+// --- roads on the map (ADR-048) ---
+/** The roads between these points as [lat, lng] pairs, or null to keep the straight line. */
+export const fetchRoadLine = async (points: [number, number][]) =>
+  (await post<{ line: [number, number][] | null }>('/routes/road/', { points })).line;
 
 // --- users (head dispatcher only) ---
 /** Sets another user's password; their open sessions end. */
@@ -86,6 +92,10 @@ export const fetchDashboard = (date?: string, weekFrom?: string) => {
   return get<Dashboard>(`/dashboard/${text ? `?${text}` : ''}`);
 };
 
+/** Each technician's day as logged, for the live map (default: today on the organization's clock). */
+export const fetchLive = (date?: string) =>
+  get<LiveDay>(`/live/${date ? `?date=${encodeURIComponent(date)}` : ''}`);
+
 export const fetchScheduleMetrics = (date?: string) =>
   get<DayMetrics>(`/schedule/metrics/${date ? `?date=${encodeURIComponent(date)}` : ''}`);
 
@@ -113,6 +123,14 @@ export const assignJob = (id: number, technicianId: number, version: number) =>
   post<JobDetail>(`/jobs/${id}/assign/`, { technician_id: technicianId, version });
 export const unassignJob = (id: number, version: number) =>
   post<JobDetail>(`/jobs/${id}/unassign/`, { version });
+/** The dispatcher closes a job a technician left Ongoing: done, or not finished with a new day. */
+export const closeJob = (
+  id: number,
+  input: { version: number; outcome: 'completed' | 'incomplete'; reason?: string; follow_up_date?: string },
+) => post<JobDetail>(`/jobs/${id}/close/`, input);
+/** Change the day an Incomplete job will be done. */
+export const setFollowUp = (id: number, version: number, followUpDate: string) =>
+  post<JobDetail>(`/jobs/${id}/follow-up/`, { version, follow_up_date: followUpDate });
 
 /** What force-assigning an urgent job did (or, with `dry_run`, would do). */
 export type ForceAssignResult = components['schemas']['ForceAssignResult'];
@@ -132,8 +150,11 @@ export const arriveJob = (id: number) => post<TechnicianJob>(`/technician/me/job
 export const completeJob = (id: number) =>
   post<TechnicianJob>(`/technician/me/jobs/${id}/complete/`);
 /** Could not finish: needs a reason. The job becomes Incomplete and the dispatcher is told. */
-export const incompleteJob = (id: number, reason: string) =>
-  post<TechnicianJob>(`/technician/me/jobs/${id}/incomplete/`, { reason });
+export const incompleteJob = (id: number, reason: string, followUpDate: string) =>
+  post<TechnicianJob>(`/technician/me/jobs/${id}/incomplete/`, {
+    reason,
+    follow_up_date: followUpDate,
+  });
 /** The job cannot be done at all (wrong address, refused, not as described). Also Incomplete. */
 export const notViableJob = (id: number, reason: string) =>
   post<TechnicianJob>(`/technician/me/jobs/${id}/not-viable/`, { reason });

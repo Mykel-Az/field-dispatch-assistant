@@ -135,6 +135,7 @@ export default function DashboardPage() {
                         <span>
                           <span className="font-semibold">{job.title}</span>
                           <span className={`${ui.muted} block`}>{job.customer_name}</span>
+                          {job.note && <span className="block text-sm font-medium text-warn-ink">{job.note}</span>}
                         </span>
                         <span className="flex items-center gap-2">
                           {job.priority === 'high' && (

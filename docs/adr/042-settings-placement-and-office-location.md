@@ -1,7 +1,5 @@
 # ADR-042: Settings live with the account; the office location is found or placed, never typed
 
-Date: 2026-11-29 · Status: Accepted
-
 ## Context
 "Organization" sat among the daily-work pages, and its form asked for latitude and
 longitude. Dispatchers should not handle coordinates, and a setup page is not a place

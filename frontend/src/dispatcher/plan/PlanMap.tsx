@@ -1,8 +1,9 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo } from 'react';
-import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { MapContainer, Marker, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import OfficeMarker from '../../shared/map/OfficeMarker';
+import RoadPolyline from '../../shared/map/RoadPolyline';
 import type { LatLng } from '../../shared/map/PinMap';
 import { allPoints, type PlanMapData } from './planMapModel';
 
@@ -92,11 +93,7 @@ export default function PlanMap({ data, office, selectedId, onSelect, height = '
         <Reveal at={selectedAt} />
         {office && <OfficeMarker at={office} />}
         {data.routes.map((route) => (
-          <Polyline
-            key={`line-${route.technicianId}`}
-            positions={route.line}
-            pathOptions={{ color: route.color, weight: 3, opacity: 0.85, dashArray: '8 8' }}
-          />
+          <RoadPolyline key={`line-${route.technicianId}`} positions={route.line} color={route.color} />
         ))}
         {data.misses.map((m) => (
           <Marker
