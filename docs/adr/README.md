@@ -55,3 +55,4 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [048](048-road-lines-on-the-map.md) | Road-following lines on the maps (optional, dashed straight line as the fallback) |
 | [049](049-follow-up-date-and-closing-ongoing-jobs.md) | Follow-up day on Incomplete jobs; dispatcher can close an Ongoing job; overnight Ongoing stays visible |
 | [050](050-carry-over-of-unfinished-jobs.md) | Nightly carry-over of unfinished jobs, with flags for what a person must decide |
+| [051](051-live-map.md) | Live map: each technician's day from what they logged (not GPS) |

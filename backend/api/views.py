@@ -61,6 +61,7 @@ from .serializers import (
     JobSerializer,
     JobUnassignSerializer,
     JobUpdateSerializer,
+    LiveDaySerializer,
     LoginSerializer,
     MapJobSerializer,
     OrganizationSerializer,
@@ -81,7 +82,7 @@ from .serializers import (
     UserSerializer,
     UserUpdateSerializer,
 )
-from .services import accounts, dashboard, locations, scheduling
+from .services import accounts, dashboard, live_map, locations, scheduling
 from .services import jobs as job_service
 from .services import skills as skill_service
 from .services.accounts import (
@@ -883,6 +884,33 @@ class ScheduleView(APIView):
             plan_date=query.validated_data.get("date"),
         )
         return Response(ScheduleResultSerializer(result).data)
+
+
+class LiveMapView(APIView):
+    """GET /live/?date=: each technician's day as logged: stops done, stops to go, and the
+    place of their last action (not GPS)."""
+
+    permission_classes = [IsDispatcher]
+
+    @extend_schema(
+        parameters=[OpenApiParameter("date", OpenApiTypes.DATE, required=False)],
+        responses=LiveDaySerializer,
+    )
+    def get(self, request):
+        query = DashboardQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        day = live_map.live_day(
+            organization=request.user.organization, day=query.validated_data.get("date")
+        )
+        payload = {
+            **day,
+            "office": (
+                {"lat": day["office"][0], "lng": day["office"][1]}
+                if day["office"]
+                else None
+            ),
+        }
+        return Response(LiveDaySerializer(payload).data)
 
 
 class DashboardView(APIView):

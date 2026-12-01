@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import LiveView from './LiveView';
 import { fetchJob, fetchMapJobs, fetchTechnicians, type MapPin } from '../../shared/api/client';
 import type { JobDetail, Technician } from '../../shared/api/models';
 import JobFilterBar from '../../shared/components/JobFilterBar';
@@ -19,7 +20,7 @@ import { ui } from '../../shared/ui';
 
 const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-export default function MapPage() {
+function PinsView() {
   useOrgTimezone();
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
@@ -96,11 +97,7 @@ export default function MapPage() {
   const shown = detail && detail.id === selectedId ? detail : null;
 
   return (
-    <section>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">Map</h1>
-      </div>
-
+    <div>
       <JobFilterBar value={filters} onChange={changeFilters} onClear={() => changeFilters(NO_FILTERS)} />
 
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2" aria-live="polite">
@@ -181,6 +178,34 @@ export default function MapPage() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The Map page: pins for any day and filter, or the live picture of today. */
+export default function MapPage() {
+  const [params, setParams] = useSearchParams();
+  const live = params.get('mode') === 'live';
+  function choose(next: 'pins' | 'live') {
+    const copy = new URLSearchParams(params);
+    if (next === 'live') copy.set('mode', 'live');
+    else copy.delete('mode');
+    setParams(copy, { replace: true });
+  }
+  return (
+    <section>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-3xl font-bold tracking-tight">Map</h1>
+        <div role="group" aria-label="Map mode" className="flex gap-2">
+          <button className={live ? ui.btnSmall : ui.btn} aria-pressed={!live} onClick={() => choose('pins')}>
+            Jobs
+          </button>
+          <button className={live ? ui.btn : ui.btnSmall} aria-pressed={live} onClick={() => choose('live')}>
+            Live
+          </button>
+        </div>
+      </div>
+      {live ? <LiveView /> : <PinsView />}
     </section>
   );
 }

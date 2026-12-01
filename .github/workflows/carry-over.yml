@@ -1,0 +1,25 @@
+# Nightly carry-over of unfinished jobs (ADR-050), on GitHub's free scheduler instead of a paid
+# Render cron job. Needs one repository secret: DATABASE_URL (the Neon connection string).
+name: Nightly carry-over
+
+on:
+  schedule:
+    - cron: "15 5 * * *" # 05:15 UTC, after midnight in every US time zone
+  workflow_dispatch: {} # "Run workflow" button, for a manual run
+
+jobs:
+  carry-over:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Not used by this command (no sessions or logins); prod settings only need it to exist.
+      SECRET_KEY: carry-over-job-does-not-sign-anything-0123456789-abcdefghijklmnop
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - run: pip install -r requirements.txt
+      - run: python manage.py carry_over_jobs

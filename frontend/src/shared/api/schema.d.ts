@@ -382,6 +382,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description GET /live/?date=: each technician's day as logged: stops done, stops to go, and the
+         *     place of their last action (not GPS).
+         */
+        get: operations["live_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/map/jobs/": {
         parameters: {
             query?: never;
@@ -1070,6 +1090,54 @@ export interface components {
          * @enum {string}
          */
         KindEnum: "status" | "edit";
+        LiveDay: {
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            as_of: string;
+            office: components["schemas"]["LiveOffice"] | null;
+            technicians: components["schemas"]["LiveTechnician"][];
+        };
+        LiveOffice: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+        };
+        /** @description Last logged action, not GPS: `kind` is "job" or "office". */
+        LivePosition: {
+            kind: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: date-time */
+            at: string | null;
+            job_id: number | null;
+            label: string;
+        };
+        LiveStop: {
+            job_id: number;
+            title: string;
+            status: string;
+            state: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: date-time */
+            arrived_at: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /** Format: date-time */
+            estimated_arrival: string | null;
+        };
+        LiveTechnician: {
+            id: number;
+            name: string;
+            position: components["schemas"]["LivePosition"] | null;
+            stops: components["schemas"]["LiveStop"][];
+        };
         Login: {
             /** Format: email */
             email: string;
@@ -2033,6 +2101,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+        };
+    };
+    live_retrieve: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveDay"];
                 };
             };
         };

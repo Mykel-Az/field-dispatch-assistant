@@ -896,6 +896,49 @@ class DashboardSerializer(serializers.Serializer):
     week = DashboardDaySerializer(many=True)
 
 
+class LiveStopSerializer(serializers.Serializer):
+    job_id = serializers.IntegerField()
+    title = serializers.CharField()
+    status = serializers.CharField()
+    # done, tried (could not finish), ongoing, next, todo
+    state = serializers.CharField()
+    lat = serializers.FloatField()
+    lng = serializers.FloatField()
+    arrived_at = serializers.DateTimeField(allow_null=True)
+    completed_at = serializers.DateTimeField(allow_null=True)
+    estimated_arrival = serializers.DateTimeField(allow_null=True)
+
+
+class LivePositionSerializer(serializers.Serializer):
+    """Last logged action, not GPS: `kind` is "job" or "office"."""
+
+    kind = serializers.CharField()
+    lat = serializers.FloatField()
+    lng = serializers.FloatField()
+    at = serializers.DateTimeField(allow_null=True)
+    job_id = serializers.IntegerField(allow_null=True)
+    label = serializers.CharField()
+
+
+class LiveTechnicianSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    position = LivePositionSerializer(allow_null=True)
+    stops = LiveStopSerializer(many=True)
+
+
+class LiveOfficeSerializer(serializers.Serializer):
+    lat = serializers.FloatField()
+    lng = serializers.FloatField()
+
+
+class LiveDaySerializer(serializers.Serializer):
+    date = serializers.DateField()
+    as_of = serializers.DateTimeField()
+    office = LiveOfficeSerializer(allow_null=True)
+    technicians = LiveTechnicianSerializer(many=True)
+
+
 class DashboardQuerySerializer(serializers.Serializer):
     date = serializers.DateField(required=False)
     week_from = serializers.DateField(required=False)

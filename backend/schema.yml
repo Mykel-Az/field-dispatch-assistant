@@ -665,6 +665,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/JobDetail'
           description: ''
+  /api/live/:
+    get:
+      operationId: live_retrieve
+      description: |-
+        GET /live/?date=: each technician's day as logged: stops done, stops to go, and the
+        place of their last action (not GPS).
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      tags:
+      - live
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveDay'
+          description: ''
   /api/map/jobs/:
     get:
       operationId: map_jobs_retrieve
@@ -2121,6 +2144,127 @@ components:
       description: |-
         * `status` - Status change
         * `edit` - Edit
+    LiveDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        as_of:
+          type: string
+          format: date-time
+        office:
+          allOf:
+          - $ref: '#/components/schemas/LiveOffice'
+          nullable: true
+        technicians:
+          type: array
+          items:
+            $ref: '#/components/schemas/LiveTechnician'
+      required:
+      - as_of
+      - date
+      - office
+      - technicians
+    LiveOffice:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+      required:
+      - lat
+      - lng
+    LivePosition:
+      type: object
+      description: 'Last logged action, not GPS: `kind` is "job" or "office".'
+      properties:
+        kind:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        at:
+          type: string
+          format: date-time
+          nullable: true
+        job_id:
+          type: integer
+          nullable: true
+        label:
+          type: string
+      required:
+      - at
+      - job_id
+      - kind
+      - label
+      - lat
+      - lng
+    LiveStop:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        title:
+          type: string
+        status:
+          type: string
+        state:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        arrived_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        estimated_arrival:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - arrived_at
+      - completed_at
+      - estimated_arrival
+      - job_id
+      - lat
+      - lng
+      - state
+      - status
+      - title
+    LiveTechnician:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        position:
+          allOf:
+          - $ref: '#/components/schemas/LivePosition'
+          nullable: true
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/LiveStop'
+      required:
+      - id
+      - name
+      - position
+      - stops
     Login:
       type: object
       properties:

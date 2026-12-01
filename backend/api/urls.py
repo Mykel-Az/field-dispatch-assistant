@@ -9,6 +9,7 @@ from .views import (
     GeocodeLookupView,
     JobCategoriesView,
     JobViewSet,
+    LiveMapView,
     LoginView,
     LogoutView,
     MapJobsView,
@@ -49,6 +50,7 @@ urlpatterns = [
     path("map/jobs/", MapJobsView.as_view(), name="map-jobs"),
     path("organization/", OrganizationView.as_view(), name="organization"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("live/", LiveMapView.as_view(), name="live-map"),
     path("schedule/", ScheduleView.as_view(), name="schedule"),
     path("schedule/metrics/", ScheduleMetricsView.as_view(), name="schedule-metrics"),
     path(

@@ -62,11 +62,16 @@ Forgotten passwords: a head dispatcher resets anyone's password on the Team page
 
 ## Nightly carry-over (ADR-050)
 
-Unfinished jobs move to the next day by themselves. Create a Render **Cron Job** with the same
-repo, root directory `backend`, the same environment variables as the web service, build
-command `pip install -r requirements.txt`, command `python manage.py carry_over_jobs` and
-schedule `15 5 * * *` (05:15 UTC, after midnight in every US time zone; the job uses each
-organization's own clock, so running it more often or late is harmless). Without it, nothing
-breaks: jobs from earlier days simply wait, and the dashboard's "Needs a look" lists the
-flagged ones. To run it once by hand from a shell with the same variables:
-`python manage.py carry_over_jobs`.
+Unfinished jobs move to the next day by themselves. Render's cron jobs are paid, so the
+schedule runs on **GitHub Actions** (free): `.github/workflows/carry-over.yml` runs
+`python manage.py carry_over_jobs` every day at 05:15 UTC, against the Neon database.
+
+One-time setup: GitHub repo, Settings, Secrets and variables, Actions, **New repository
+secret** named `DATABASE_URL` with the same Neon connection string the web service uses. Test it
+with Actions, "Nightly carry-over", **Run workflow**; the log prints one line per organization.
+
+Good to know: GitHub can start a scheduled run some minutes late (harmless: the job uses each
+organization's own clock and running it twice changes nothing), and it pauses schedules in a
+public repo with no activity for 60 days (press Enable on the Actions tab). Without any
+schedule nothing breaks: older jobs wait and the dashboard's "Needs a look" lists the flagged ones.
+You can also run it by hand from any shell with the same variables.

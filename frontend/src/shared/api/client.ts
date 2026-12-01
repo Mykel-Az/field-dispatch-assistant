@@ -11,6 +11,7 @@ import type {
   Page,
   RegisterInput,
   Dashboard,
+  LiveDay,
   DayMetrics,
   JobCategoryInfo,
   ScheduleResult,
@@ -90,6 +91,10 @@ export const fetchDashboard = (date?: string, weekFrom?: string) => {
   const text = query.toString();
   return get<Dashboard>(`/dashboard/${text ? `?${text}` : ''}`);
 };
+
+/** Each technician's day as logged, for the live map (default: today on the organization's clock). */
+export const fetchLive = (date?: string) =>
+  get<LiveDay>(`/live/${date ? `?date=${encodeURIComponent(date)}` : ''}`);
 
 export const fetchScheduleMetrics = (date?: string) =>
   get<DayMetrics>(`/schedule/metrics/${date ? `?date=${encodeURIComponent(date)}` : ''}`);

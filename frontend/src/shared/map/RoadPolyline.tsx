@@ -5,6 +5,9 @@ import { lineKey, roadLine, type Point } from './roadLines';
 interface Props {
   positions: Point[];
   color: string;
+  /** Line width in pixels; a road line is one pixel wider than a straight one. */
+  weight?: number;
+  opacity?: number;
 }
 
 /**
@@ -12,7 +15,7 @@ interface Props {
  * (an estimate) and, if the server has a road service, follows the roads instead. If there
  * is none, or it fails, the straight line simply stays.
  */
-export default function RoadPolyline({ positions, color }: Props) {
+export default function RoadPolyline({ positions, color, weight, opacity = 0.85 }: Props) {
   const key = lineKey(positions);
   const [road, setRoad] = useState<{ key: string; line: Point[] } | null>(null);
 
@@ -32,7 +35,7 @@ export default function RoadPolyline({ positions, color }: Props) {
   return (
     <Polyline
       positions={onRoad ? road.line : positions}
-      pathOptions={{ color, weight: onRoad ? 4 : 3, opacity: 0.85 }}
+      pathOptions={{ color, weight: (weight ?? 3) + (onRoad ? 1 : 0), opacity }}
     />
   );
 }
