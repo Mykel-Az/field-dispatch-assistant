@@ -334,6 +334,9 @@ class JobSerializer(serializers.ModelSerializer):
             "slot_is_fixed",
             "geocode_status",
             "location_label",
+            "follow_up_date",
+            "carried_over_count",
+            "attention_reason",
         ]
         read_only_fields = fields
 
@@ -630,6 +633,9 @@ class TechnicianJobSerializer(serializers.ModelSerializer):
             "lng",
             "arrived_at",
             "completed_at",
+            "follow_up_date",
+            "carried_over_count",
+            "attention_reason",
         ]
         read_only_fields = fields
 
@@ -640,8 +646,45 @@ class TechnicianJobsQuerySerializer(serializers.Serializer):
     date = serializers.DateField(required=False)
 
 
+class TechnicianNotViableSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=500)
+
+
 class TechnicianIncompleteSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=500)
+    # The day it will be done. Required: an incomplete job never just hangs (ADR-049).
+    follow_up_date = serializers.DateField()
+
+
+class JobCloseSerializer(serializers.Serializer):
+    """A dispatcher closes an Ongoing job the technician left open."""
+
+    version = serializers.IntegerField(min_value=1)
+    outcome = serializers.CharField()
+    reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    follow_up_date = serializers.DateField(required=False, allow_null=True)
+
+    def validate_outcome(self, value):
+        if value not in ("completed", "incomplete"):
+            raise serializers.ValidationError('Use "completed" or "incomplete".')
+        return value
+
+    def validate(self, attrs):
+        if attrs["outcome"] == "incomplete":
+            if not attrs.get("reason", "").strip():
+                raise serializers.ValidationError(
+                    {"reason": "Say why it was not finished."}
+                )
+            if attrs.get("follow_up_date") is None:
+                raise serializers.ValidationError(
+                    {"follow_up_date": "Say which day it will be done."}
+                )
+        return attrs
+
+
+class JobFollowUpSerializer(serializers.Serializer):
+    version = serializers.IntegerField(min_value=1)
+    follow_up_date = serializers.DateField()
 
 
 class JobUnassignSerializer(serializers.Serializer):
@@ -833,6 +876,8 @@ class DashboardAttentionSerializer(serializers.Serializer):
     status = serializers.CharField()
     priority = serializers.CharField()
     customer_name = serializers.CharField()
+    # Why it needs a look, in words ("Follow-up 2 Dec", "Left ongoing since 29 Nov").
+    note = serializers.CharField(allow_blank=True)
 
 
 class DashboardDaySerializer(serializers.Serializer):

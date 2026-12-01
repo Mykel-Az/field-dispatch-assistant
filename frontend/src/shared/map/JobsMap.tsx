@@ -50,7 +50,7 @@ interface Props {
   onSelect: (id: number) => void;
   /** The office, drawn on the map and included when fitting the view. */
   office?: LatLng | null;
-  /** One dashed line per technician and day, in stop order (straight lines, not roads). */
+  /** One solid line per technician and day, in stop order (straight lines until the road service answers). */
   routes?: RouteLine[];
   height?: number | string;
 }

@@ -359,6 +359,13 @@ class Job(AddressMixin, TenantScopedModel):
     arrived_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     attempt_count = models.PositiveSmallIntegerField(default=0)
+    # Incomplete jobs say when they will be done, so none sits there forever (ADR-049).
+    # Empty for "can't be done" jobs, which wait for a dispatcher's decision.
+    follow_up_date = models.DateField(null=True, blank=True)
+    # Carry-over (ADR-050): how many times the system moved this job to a later day, and
+    # why it now needs a person ("Missed its appointment"...). Empty = nothing to flag.
+    carried_over_count = models.PositiveSmallIntegerField(default=0)
+    attention_reason = models.CharField(max_length=80, blank=True, default="")
     plan_explanation = models.JSONField(null=True, blank=True)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -3,7 +3,7 @@ from collections import defaultdict
 
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.db import transaction
-from django.db.models import F, Prefetch
+from django.db.models import F, Prefetch, Q
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from drf_spectacular.types import OpenApiTypes
@@ -51,9 +51,11 @@ from .serializers import (
     JobAssignSerializer,
     JobCancelSerializer,
     JobCategoryInfoSerializer,
+    JobCloseSerializer,
     JobCreateSerializer,
     JobDetailSerializer,
     JobFilterSerializer,
+    JobFollowUpSerializer,
     JobForceAssignSerializer,
     JobPinSerializer,
     JobSerializer,
@@ -74,6 +76,7 @@ from .serializers import (
     TechnicianIncompleteSerializer,
     TechnicianJobSerializer,
     TechnicianJobsQuerySerializer,
+    TechnicianNotViableSerializer,
     TechnicianUpdateSerializer,
     UserSerializer,
     UserUpdateSerializer,
@@ -523,6 +526,55 @@ class JobViewSet(
             ) from None
         return self._detail(updated)
 
+    @extend_schema(request=JobCloseSerializer, responses=JobDetailSerializer)
+    @action(detail=True, methods=["post"])
+    def close(self, request, pk=None):
+        """Close an Ongoing job the technician left open (ADR-049)."""
+        job = self.get_object()
+        serializer = JobCloseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            closed = job_service.close_job(
+                job=job,
+                actor=request.user,
+                outcome=data["outcome"],
+                reason=data.get("reason", ""),
+                follow_up_date=data.get("follow_up_date"),
+                client_version=data["version"],
+            )
+        except job_service.IllegalJobTransition:
+            raise Conflict(
+                f"A {job.status} job cannot be closed.", code="illegal_transition"
+            ) from None
+        except job_service.FollowUpInvalid as error:
+            raise ValidationError({"follow_up_date": [str(error)]}) from None
+        if closed.technician_id:
+            _reestimate(closed.technician, closed)
+        return self._detail(closed)
+
+    @extend_schema(request=JobFollowUpSerializer, responses=JobDetailSerializer)
+    @action(detail=True, methods=["post"], url_path="follow-up")
+    def follow_up(self, request, pk=None):
+        """Change the day an Incomplete job will be done."""
+        job = self.get_object()
+        serializer = JobFollowUpSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            updated = job_service.set_follow_up(
+                job=job,
+                actor=request.user,
+                follow_up_date=serializer.validated_data["follow_up_date"],
+                client_version=serializer.validated_data["version"],
+            )
+        except job_service.IllegalJobTransition:
+            raise Conflict(
+                "Only an incomplete job has a follow-up day.", code="illegal_transition"
+            ) from None
+        except job_service.FollowUpInvalid as error:
+            raise ValidationError({"follow_up_date": [str(error)]}) from None
+        return self._detail(updated)
+
     @extend_schema(request=JobCancelSerializer, responses=JobDetailSerializer)
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -940,10 +992,12 @@ class TechnicianJobsView(generics.ListAPIView):
         )
         return (
             Job.objects.for_organization(organization)
+            .filter(technician=_my_technician(self.request))
             .filter(
-                technician=_my_technician(self.request),
-                scheduled_date=day,
-                status__in=["assigned", "ongoing", "completed"],
+                Q(scheduled_date=day, status__in=["assigned", "ongoing", "completed"])
+                # A job still open from an earlier day must stay visible: it blocks
+                # starting anything else until it is finished or marked incomplete.
+                | Q(status="ongoing")
             )
             .order_by(F("sequence_position").asc(nulls_last=True), "slot_start", "id")
         )
@@ -979,6 +1033,8 @@ class _TechnicianJobAction(APIView):
                 f"A {current} job cannot be changed that way.",
                 code="illegal_transition",
             ) from None
+        except job_service.FollowUpInvalid as error:
+            raise ValidationError({"follow_up_date": [str(error)]}) from None
         return Response(TechnicianJobSerializer(done).data)
 
 
@@ -1021,13 +1077,13 @@ class TechnicianNotViableView(_TechnicianJobAction):
     with the reason marked "Not viable" so the dispatcher can tell and cancel it."""
 
     @extend_schema(
-        request=TechnicianIncompleteSerializer, responses=TechnicianJobSerializer
+        request=TechnicianNotViableSerializer, responses=TechnicianJobSerializer
     )
     def post(self, request, pk):
         return super().post(request, pk)
 
     def perform(self, request, job, technician):
-        serializer = TechnicianIncompleteSerializer(data=request.data)
+        serializer = TechnicianNotViableSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         marked = job_service.incomplete_job(
             job=job,
@@ -1055,6 +1111,7 @@ class TechnicianIncompleteView(_TechnicianJobAction):
             technician=technician,
             actor=request.user,
             reason=serializer.validated_data["reason"],
+            follow_up_date=serializer.validated_data["follow_up_date"],
         )
         _reestimate(technician, returned)
         return returned

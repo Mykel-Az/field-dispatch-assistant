@@ -52,3 +52,6 @@ New decisions get the next number; superseded ADRs are marked, not deleted.
 | [045](045-ai-assist-removed.md) | AI assist removed before submission (supersedes 039) |
 | [046](046-change-and-forgot-password.md) | Change password screen and forgot-password by emailed link |
 | [047](047-planner-tuning-local-search.md) | Planner tuning: weights stay, local search improves the order (-9.9% minutes late) |
+| [048](048-road-lines-on-the-map.md) | Road-following lines on the maps (optional, dashed straight line as the fallback) |
+| [049](049-follow-up-date-and-closing-ongoing-jobs.md) | Follow-up day on Incomplete jobs; dispatcher can close an Ongoing job; overnight Ongoing stays visible |
+| [050](050-carry-over-of-unfinished-jobs.md) | Nightly carry-over of unfinished jobs, with flags for what a person must decide |

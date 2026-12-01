@@ -7,7 +7,7 @@ import pytest
 from api.models import Job, JobStatus, JobStatusHistory
 from api.services import jobs as job_service
 
-from .conftest import Role, client_for, make_job, make_user, technician_of
+from .conftest import TOMORROW, Role, client_for, make_job, make_user, technician_of
 
 DAY = datetime.date(2026, 11, 2)
 LIST = "/api/technician/me/jobs/"
@@ -67,7 +67,11 @@ def test_the_list_holds_only_my_jobs_for_the_day_in_visit_order(
 def test_a_job_returned_to_the_queue_leaves_my_list(client, org_a, me, dispatcher_a):
     job = assigned(org_a, me, dispatcher_a)
     client.post(url(job, "arrive"))
-    client.post(url(job, "incomplete"), {"reason": "No access"}, format="json")
+    client.post(
+        url(job, "incomplete"),
+        {"reason": "No access", "follow_up_date": TOMORROW.isoformat()},
+        format="json",
+    )
     assert client.get(LIST, {"date": DAY.isoformat()}).data == []
 
 
@@ -184,7 +188,9 @@ def test_incomplete_rests_as_incomplete_with_the_reason(
     job = assigned(org_a, me, dispatcher_a)
     client.post(url(job, "arrive"))
     response = client.post(
-        url(job, "incomplete"), {"reason": "Part not on the truck"}, format="json"
+        url(job, "incomplete"),
+        {"reason": "Part not on the truck", "follow_up_date": TOMORROW.isoformat()},
+        format="json",
     )
     assert response.status_code == 200 and response.data["status"] == "incomplete"
     saved = Job.objects.get(pk=job.pk)
@@ -202,9 +208,17 @@ def test_incomplete_twice_is_a_200_and_writes_nothing_more(
 ):
     job = assigned(org_a, me, dispatcher_a)
     client.post(url(job, "arrive"))
-    client.post(url(job, "incomplete"), {"reason": "No access"}, format="json")
+    client.post(
+        url(job, "incomplete"),
+        {"reason": "No access", "follow_up_date": TOMORROW.isoformat()},
+        format="json",
+    )
     count = JobStatusHistory.objects.filter(job=job).count()
-    again = client.post(url(job, "incomplete"), {"reason": "No access"}, format="json")
+    again = client.post(
+        url(job, "incomplete"),
+        {"reason": "No access", "follow_up_date": TOMORROW.isoformat()},
+        format="json",
+    )
     assert again.status_code == 200 and again.data["status"] == "incomplete"
     assert JobStatusHistory.objects.filter(job=job).count() == count
     assert Job.objects.get(pk=job.pk).attempt_count == 1
@@ -238,7 +252,11 @@ def test_not_viable_needs_a_reason_and_an_ongoing_job(client, org_a, me, dispatc
 
 def test_incomplete_before_arriving_is_409(client, org_a, me, dispatcher_a):
     job = assigned(org_a, me, dispatcher_a)
-    response = client.post(url(job, "incomplete"), {"reason": "x"}, format="json")
+    response = client.post(
+        url(job, "incomplete"),
+        {"reason": "x", "follow_up_date": TOMORROW.isoformat()},
+        format="json",
+    )
     assert (
         response.status_code == 409
         and response.data["detail"].code == "illegal_transition"
@@ -250,11 +268,17 @@ def test_repeating_incomplete_after_the_job_moved_on_is_404(
 ):
     job = assigned(org_a, me, dispatcher_a)
     client.post(url(job, "arrive"))
-    client.post(url(job, "incomplete"), {"reason": "No access"}, format="json")
+    client.post(
+        url(job, "incomplete"),
+        {"reason": "No access", "follow_up_date": TOMORROW.isoformat()},
+        format="json",
+    )
     job_service.transition(job, "unassigned", dispatcher_a)
     job_service.transition(job, "assigned", dispatcher_a, technician=colleague)
     response = client.post(
-        url(job, "incomplete"), {"reason": "No access"}, format="json"
+        url(job, "incomplete"),
+        {"reason": "No access", "follow_up_date": TOMORROW.isoformat()},
+        format="json",
     )
     assert response.status_code == 404
 
@@ -265,7 +289,11 @@ def test_someone_elses_job_is_404_and_untouched(
     client, org_a, colleague, dispatcher_a, action
 ):
     theirs = assigned(org_a, colleague, dispatcher_a)
-    response = client.post(url(theirs, action), {"reason": "x"}, format="json")
+    response = client.post(
+        url(theirs, action),
+        {"reason": "x", "follow_up_date": TOMORROW.isoformat()},
+        format="json",
+    )
     assert response.status_code == 404
     assert Job.objects.get(pk=theirs.pk).status == JobStatus.ASSIGNED
 

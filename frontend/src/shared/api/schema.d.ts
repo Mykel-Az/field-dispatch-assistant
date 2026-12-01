@@ -277,6 +277,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{id}/close/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Close an Ongoing job the technician left open (ADR-049). */
+        post: operations["jobs_close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}/follow-up/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Change the day an Incomplete job will be done. */
+        post: operations["jobs_follow_up_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{id}/force-assign/": {
         parameters: {
             query?: never;
@@ -805,6 +839,7 @@ export interface components {
             status: string;
             priority: string;
             customer_name: string;
+            note: string;
         };
         DashboardDay: {
             /** Format: date */
@@ -886,6 +921,10 @@ export interface components {
             readonly slot_is_fixed: boolean;
             readonly geocode_status: components["schemas"]["GeocodeStatusEnum"];
             readonly location_label: string;
+            /** Format: date */
+            readonly follow_up_date: string | null;
+            readonly carried_over_count: number;
+            readonly attention_reason: string;
         };
         /** @description Who made a change. A system action has no actor (changed_by is null). */
         JobActor: {
@@ -904,6 +943,14 @@ export interface components {
             label: string;
             major_skill_ids: number[];
             minor_skill_ids: number[];
+        };
+        /** @description A dispatcher closes an Ongoing job the technician left open. */
+        JobClose: {
+            version: number;
+            outcome: string;
+            reason?: string;
+            /** Format: date */
+            follow_up_date?: string | null;
         };
         /** @description POST /jobs/. No organization, status, technician, version or lat/lng. */
         JobCreate: {
@@ -952,6 +999,10 @@ export interface components {
             readonly slot_is_fixed: boolean;
             readonly geocode_status: components["schemas"]["GeocodeStatusEnum"];
             readonly location_label: string;
+            /** Format: date */
+            readonly follow_up_date: string | null;
+            readonly carried_over_count: number;
+            readonly attention_reason: string;
             readonly description: string;
             readonly customer_phone: string | null;
             readonly estimated_duration_minutes: number;
@@ -964,6 +1015,11 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
             readonly history: components["schemas"]["JobHistory"][];
+        };
+        JobFollowUp: {
+            version: number;
+            /** Format: date */
+            follow_up_date: string;
         };
         /** @description POST /jobs/{id}/force-assign/. `dry_run` asks what would be bumped, and writes nothing. */
         JobForceAssign: {
@@ -1321,6 +1377,8 @@ export interface components {
         };
         TechnicianIncomplete: {
             reason: string;
+            /** Format: date */
+            follow_up_date: string;
         };
         TechnicianInput: {
             skill_ids: number[];
@@ -1364,6 +1422,13 @@ export interface components {
             readonly arrived_at: string | null;
             /** Format: date-time */
             readonly completed_at: string | null;
+            /** Format: date */
+            readonly follow_up_date: string | null;
+            readonly carried_over_count: number;
+            readonly attention_reason: string;
+        };
+        TechnicianNotViable: {
+            reason: string;
         };
         /**
          * @description * `America/New_York` - Eastern
@@ -1791,6 +1856,62 @@ export interface operations {
                 "application/json": components["schemas"]["JobCancel"];
                 "application/x-www-form-urlencoded": components["schemas"]["JobCancel"];
                 "multipart/form-data": components["schemas"]["JobCancel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+        };
+    };
+    jobs_close_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this job. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobClose"];
+                "application/x-www-form-urlencoded": components["schemas"]["JobClose"];
+                "multipart/form-data": components["schemas"]["JobClose"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+        };
+    };
+    jobs_follow_up_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this job. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobFollowUp"];
+                "application/x-www-form-urlencoded": components["schemas"]["JobFollowUp"];
+                "multipart/form-data": components["schemas"]["JobFollowUp"];
             };
         };
         responses: {
@@ -2266,9 +2387,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TechnicianIncomplete"];
-                "application/x-www-form-urlencoded": components["schemas"]["TechnicianIncomplete"];
-                "multipart/form-data": components["schemas"]["TechnicianIncomplete"];
+                "application/json": components["schemas"]["TechnicianNotViable"];
+                "application/x-www-form-urlencoded": components["schemas"]["TechnicianNotViable"];
+                "multipart/form-data": components["schemas"]["TechnicianNotViable"];
             };
         };
         responses: {

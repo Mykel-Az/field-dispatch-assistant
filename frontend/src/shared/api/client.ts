@@ -118,6 +118,14 @@ export const assignJob = (id: number, technicianId: number, version: number) =>
   post<JobDetail>(`/jobs/${id}/assign/`, { technician_id: technicianId, version });
 export const unassignJob = (id: number, version: number) =>
   post<JobDetail>(`/jobs/${id}/unassign/`, { version });
+/** The dispatcher closes a job a technician left Ongoing: done, or not finished with a new day. */
+export const closeJob = (
+  id: number,
+  input: { version: number; outcome: 'completed' | 'incomplete'; reason?: string; follow_up_date?: string },
+) => post<JobDetail>(`/jobs/${id}/close/`, input);
+/** Change the day an Incomplete job will be done. */
+export const setFollowUp = (id: number, version: number, followUpDate: string) =>
+  post<JobDetail>(`/jobs/${id}/follow-up/`, { version, follow_up_date: followUpDate });
 
 /** What force-assigning an urgent job did (or, with `dry_run`, would do). */
 export type ForceAssignResult = components['schemas']['ForceAssignResult'];
@@ -137,8 +145,11 @@ export const arriveJob = (id: number) => post<TechnicianJob>(`/technician/me/job
 export const completeJob = (id: number) =>
   post<TechnicianJob>(`/technician/me/jobs/${id}/complete/`);
 /** Could not finish: needs a reason. The job becomes Incomplete and the dispatcher is told. */
-export const incompleteJob = (id: number, reason: string) =>
-  post<TechnicianJob>(`/technician/me/jobs/${id}/incomplete/`, { reason });
+export const incompleteJob = (id: number, reason: string, followUpDate: string) =>
+  post<TechnicianJob>(`/technician/me/jobs/${id}/incomplete/`, {
+    reason,
+    follow_up_date: followUpDate,
+  });
 /** The job cannot be done at all (wrong address, refused, not as described). Also Incomplete. */
 export const notViableJob = (id: number, reason: string) =>
   post<TechnicianJob>(`/technician/me/jobs/${id}/not-viable/`, { reason });

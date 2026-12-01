@@ -44,7 +44,6 @@ CUSTOM_SKILLS = [POOL, SOLAR]
 
 # (email, full name, role, skills)
 STAFF = [
-    # head@other.example is the other organization, so it shows up in the org switcher. The others are
     ("head@demo.example", "Priya Nair", "head_dispatcher", None),
     ("dispatcher@demo.example", "Alex Morgan", "dispatcher", None),
     ("jordan@demo.example", "Jordan Lee", "dispatcher", None),
@@ -763,6 +762,14 @@ class Command(BaseCommand):
                 )
             elif to == "canceled":
                 job = svc.cancel_job(job=job, actor=users["head"], reason=reason)
+            elif to == "incomplete" and not reason.startswith("Not viable"):
+                # An incomplete job says when it will be done (ADR-049).
+                follow_up = timezone.now().astimezone(
+                    CENTRAL
+                ).date() + datetime.timedelta(days=1)
+                job = svc.transition(
+                    job, to, users["dispatcher"], reason, follow_up_date=follow_up
+                )
             else:
                 job = svc.transition(job, to, users["dispatcher"], reason)
 

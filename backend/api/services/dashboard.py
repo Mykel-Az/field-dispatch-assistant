@@ -18,6 +18,31 @@ BUSY_STATUSES = [JobStatus.ASSIGNED, JobStatus.ONGOING, JobStatus.COMPLETED]
 _PRIORITY_RANK = {JobPriority.HIGH: 0, JobPriority.NORMAL: 1, JobPriority.LOW: 2}
 
 
+def _short(d: date) -> str:
+    return f"{d.day} {d:%b}"
+
+
+def _note(job, day: date) -> str:
+    """Why this job needs a look, in a few words."""
+    if job.status == JobStatus.ONGOING:
+        return f"Left ongoing since {_short(job.scheduled_date)}"
+    if job.status == JobStatus.INCOMPLETE:
+        if job.follow_up_date is None:
+            return "No follow-up day yet"
+        if job.follow_up_date < day:
+            return f"Follow-up day {_short(job.follow_up_date)} has passed"
+        return f"Follow-up {_short(job.follow_up_date)}"
+    parts = []
+    if job.status == JobStatus.ASSIGNED:
+        parts.append(f"Not reached on {_short(job.scheduled_date)}")
+    if job.attention_reason:
+        parts.append(job.attention_reason)
+    if job.carried_over_count:
+        times = "time" if job.carried_over_count == 1 else "times"
+        parts.append(f"Carried over {job.carried_over_count} {times}")
+    return " · ".join(parts)
+
+
 @dataclass(frozen=True)
 class DaySummary:
     day: date
@@ -78,10 +103,24 @@ def day_summary(
             }
         )
 
+    today = local_date(now, organization.timezone)
     waiting = list(on_day.filter(status__in=ATTENTION_STATUSES))
+    if day == today:
+        # Left open from an earlier day: it blocks that technician's next job (ADR-049).
+        waiting += list(jobs.filter(status=JobStatus.ONGOING, scheduled_date__lt=today))
+        # Flagged by carry-over or a deactivation, and never reached by a shift that ended.
+        seen = {j.pk for j in waiting}
+        behind = jobs.filter(
+            Q(status=JobStatus.UNASSIGNED, scheduled_date__lt=today)
+            & ~Q(attention_reason="")
+            | Q(status=JobStatus.ASSIGNED, scheduled_date__lt=today)
+        )
+        waiting += [j for j in behind if j.pk not in seen]
     waiting.sort(
         key=lambda j: (
-            ATTENTION_STATUSES.index(j.status),
+            0
+            if j.status == JobStatus.ONGOING
+            else 1 + (ATTENTION_STATUSES + [JobStatus.ASSIGNED]).index(j.status),
             _PRIORITY_RANK.get(j.priority, 1),
             j.id,
         )
@@ -93,6 +132,7 @@ def day_summary(
             "status": j.status,
             "priority": j.priority,
             "customer_name": j.customer_name,
+            "note": _note(j, day),
         }
         for j in waiting[:ATTENTION_LIMIT]
     ]

@@ -2,6 +2,7 @@ import datetime
 
 import pytest
 from django.core.cache import cache
+from django.utils import timezone
 from drf_spectacular.generators import EndpointEnumerator
 from rest_framework.test import APIClient
 
@@ -132,3 +133,7 @@ def make_job(organization, **overrides):
 
 def technician_of(user):
     return Technician.objects.get(user=user)
+
+
+# A follow-up day that is never in the past on any organization's clock (ADR-049).
+TOMORROW = (timezone.now() + datetime.timedelta(days=1)).date()

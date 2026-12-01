@@ -44,31 +44,31 @@ const show = () =>
   act(async () => root.render(<RoadPolyline positions={STRAIGHT} color="#0f766e" />));
 
 describe('RoadPolyline', () => {
-  it('draws the straight dashed line first and the solid road line once it arrives', async () => {
+  it('draws the straight line first and the road line once it arrives', async () => {
     api.fetchRoadLine.mockResolvedValue(ROAD);
     await show();
     expect(drawn.calls[0].positions).toEqual(STRAIGHT);
-    expect(drawn.calls[0].pathOptions.dashArray).toBe('8 8');
+    expect(drawn.calls[0].pathOptions.dashArray).toBeUndefined();
     expect(last().positions).toEqual(ROAD);
     expect(last().pathOptions.dashArray).toBeUndefined();
     expect(last().pathOptions.color).toBe('#0f766e');
   });
 
-  it('keeps the straight dashed line when there is no road service', async () => {
+  it('keeps the straight line when there is no road service', async () => {
     api.fetchRoadLine.mockResolvedValue(null);
     await show();
     expect(last().positions).toEqual(STRAIGHT);
-    expect(last().pathOptions.dashArray).toBe('8 8');
+    expect(last().pathOptions.dashArray).toBeUndefined();
   });
 
-  it('keeps the straight dashed line when the request fails', async () => {
+  it('keeps the straight line when the request fails', async () => {
     api.fetchRoadLine.mockRejectedValue(new Error('down'));
     await show();
     expect(last().positions).toEqual(STRAIGHT);
-    expect(last().pathOptions.dashArray).toBe('8 8');
+    expect(last().pathOptions.dashArray).toBeUndefined();
   });
 
-  it('goes back to the dashed line while a different set of stops is loading', async () => {
+  it('goes back to the straight line while a different set of stops is loading', async () => {
     api.fetchRoadLine
       .mockResolvedValueOnce(ROAD)
       .mockImplementationOnce(() => new Promise(() => undefined));
@@ -77,6 +77,6 @@ describe('RoadPolyline', () => {
     const other: Point[] = [STRAIGHT[0], [30.4, -97.8]];
     await act(async () => root.render(<RoadPolyline positions={other} color="#0f766e" />));
     expect(last().positions).toEqual(other);
-    expect(last().pathOptions.dashArray).toBe('8 8');
+    expect(last().pathOptions.dashArray).toBeUndefined();
   });
 });

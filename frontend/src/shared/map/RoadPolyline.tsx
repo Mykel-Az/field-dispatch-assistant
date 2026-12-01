@@ -8,9 +8,9 @@ interface Props {
 }
 
 /**
- * A technician's route. It starts as the straight dashed line between stops (an estimate)
- * and, if the server has a road service, becomes a solid line along the roads. If there is
- * none, or it fails, the dashed line simply stays.
+ * A technician's route, always a solid line. It starts as the straight line between stops
+ * (an estimate) and, if the server has a road service, follows the roads instead. If there
+ * is none, or it fails, the straight line simply stays.
  */
 export default function RoadPolyline({ positions, color }: Props) {
   const key = lineKey(positions);
@@ -32,11 +32,7 @@ export default function RoadPolyline({ positions, color }: Props) {
   return (
     <Polyline
       positions={onRoad ? road.line : positions}
-      pathOptions={
-        onRoad
-          ? { color, weight: 4, opacity: 0.85 }
-          : { color, weight: 3, opacity: 0.85, dashArray: '8 8' }
-      }
+      pathOptions={{ color, weight: onRoad ? 4 : 3, opacity: 0.85 }}
     />
   );
 }

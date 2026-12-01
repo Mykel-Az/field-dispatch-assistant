@@ -26,9 +26,9 @@ const show = (props: Partial<React.ComponentProps<typeof ReasonDialog>> = {}) =>
   });
   return { onSend, onClose };
 };
-const type = (el: HTMLTextAreaElement, value: string) =>
+const type = (el: HTMLTextAreaElement | HTMLInputElement, value: string) =>
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, value);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value);
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
 const submit = () =>
@@ -55,7 +55,7 @@ describe('ReasonDialog', () => {
     const { onSend } = show();
     type(host.querySelector('textarea')!, '  Part not on the truck ');
     submit();
-    expect(onSend).toHaveBeenCalledWith('Part not on the truck');
+    expect(onSend).toHaveBeenCalledWith('Part not on the truck', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
   });
 
   it('disables both buttons and the field while sending, and does not send twice', () => {
@@ -84,5 +84,26 @@ describe('ReasonDialog', () => {
   it('shows the server’s error', () => {
     show({ error: 'Something went wrong' });
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('Something went wrong');
+  });
+
+  it('asks for a follow-up day for incomplete, defaulting to tomorrow, and will not send without it', () => {
+    const { onSend } = show();
+    const date = host.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(date.value).toBe(
+      new Date(Date.now() + 86400000).toLocaleDateString('en-CA'),
+    );
+    type(host.querySelector('textarea')!, 'No part');
+    type(date, '');
+    submit();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(host.textContent).toContain('Pick the day it will be done.');
+  });
+
+  it('has no date field for "can’t be done" and sends an empty day', () => {
+    const { onSend } = show({ kind: 'not_viable' });
+    expect(host.querySelector('input[type="date"]')).toBeNull();
+    type(host.querySelector('textarea')!, 'Customer refused');
+    submit();
+    expect(onSend).toHaveBeenCalledWith('Customer refused', '');
   });
 });

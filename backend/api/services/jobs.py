@@ -37,6 +37,12 @@ class ReasonRequired(JobError):
     code = "reason_required"
 
 
+class FollowUpInvalid(JobError):
+    """A follow-up date is missing, or is before today on the organization's clock."""
+
+    code = "follow_up_invalid"
+
+
 class JobNotEditable(JobError):
     code = "job_not_editable"
 
@@ -262,6 +268,10 @@ def update_job(*, job, client_version, skills=None, actor=None, **changes):
         }
         for field, value in changes.items():
             setattr(locked, field, value)
+        if diff.keys() & {"scheduled_date", "slot_start"}:
+            # A person gave it a new day: the system's count and flag start over.
+            locked.carried_over_count = 0
+            locked.attention_reason = ""
         if geocoded is not None:
             if geocoded.location_label != locked.location_label:
                 diff["location"] = [locked.location_label, geocoded.location_label]
@@ -279,8 +289,43 @@ def update_job(*, job, client_version, skills=None, actor=None, **changes):
     return locked
 
 
+def move_to_day(job, day):
+    """Put an unassigned-bound job on `day` (not saved). An "any time that day" job takes
+    that day's opening hours as its window; a job with an agreed time keeps its time, and
+    the dispatcher must look at it (callers decide). Does nothing for a day already
+    reached or an agreed time. Returns True when the date changed."""
+    if job.scheduled_date is not None and job.scheduled_date >= day:
+        return False
+    if job.slot_is_fixed and job.slot_start is not None:
+        return False
+    if job.slot_start is not None:  # flexible: new opening hours
+        try:
+            job.slot_start, job.slot_end = opening_window(job.organization, day)
+        except OpeningHoursMissing:
+            return False
+    job.scheduled_date = day
+    return True
+
+
+def _check_follow_up(organization, follow_up_date):
+    if follow_up_date is None:
+        raise FollowUpInvalid("Say which day it will be done.")
+    if follow_up_date < local_date(None, organization.timezone):
+        raise FollowUpInvalid("The follow-up day cannot be in the past.")
+
+
 def transition(
-    job, to, actor, reason="", *, technician=None, client_version=None, source="manual"
+    job,
+    to,
+    actor,
+    reason="",
+    *,
+    technician=None,
+    client_version=None,
+    source="manual",
+    follow_up_date=None,
+    attention="",
+    today=None,
 ):
     """The only place a job's status changes.
 
@@ -313,6 +358,15 @@ def transition(
 
         involved = technician.pk if technician else locked.technician_id
         locked.status = to
+        # The date belongs to the Incomplete status only: leaving it clears it.
+        promised_day = locked.follow_up_date
+        locked.follow_up_date = follow_up_date if to == lc.INCOMPLETE else None
+        # Why a person must look at it lasts only while it waits in the queue.
+        locked.attention_reason = attention if to == lc.UNASSIGNED else ""
+        if src == lc.INCOMPLETE and to == lc.UNASSIGNED:
+            # Back to the queue on a day that has not passed, or the planner never sees it.
+            today = today or local_date(None, locked.organization.timezone)
+            move_to_day(locked, max(promised_day or today, today))
         if to == lc.ASSIGNED:
             locked.technician = technician
         if to in (lc.UNASSIGNED, lc.CANCELED):
@@ -366,7 +420,13 @@ def release_assigned_jobs(technician, actor):
         .order_by("id")
     )
     for job in jobs:
-        transition(job, lc.UNASSIGNED, actor, "technician deactivated")
+        transition(
+            job,
+            lc.UNASSIGNED,
+            actor,
+            "technician deactivated",
+            attention="Technician deactivated",
+        )
     return len(jobs)
 
 
@@ -418,13 +478,17 @@ def complete_job(*, job, technician, actor):
         return transition(locked, lc.COMPLETED, actor)
 
 
-def incomplete_job(*, job, technician, actor, reason, not_viable=False):
-    """Ongoing -> Incomplete, with a reason. The job rests there until a dispatcher decides
-    (back to the queue, or cancel). Repeating it answers with the job as it is.
+def incomplete_job(
+    *, job, technician, actor, reason, follow_up_date=None, not_viable=False
+):
+    """Ongoing -> Incomplete, with a reason and the day it will be done (ADR-049). The job
+    rests there until that day or until a dispatcher decides (back to the queue, or cancel).
+    Repeating it answers with the job as it is.
 
     `not_viable` is the technician saying the job cannot be done at all (wrong address,
     customer refused, work not what was described); it is an Incomplete with that reason
-    prefix, which the dispatcher sees in the notification and the history.
+    prefix, which the dispatcher sees in the notification and the history. It has no date:
+    it waits for the dispatcher to cancel it or give it one.
     """
     with transaction.atomic():
         locked = _lock(job, technician)
@@ -432,13 +496,81 @@ def incomplete_job(*, job, technician, actor, reason, not_viable=False):
             raise NotYourJob
         if locked.status == JobStatus.INCOMPLETE:
             return locked
+        if not_viable:
+            follow_up_date = None
+        else:
+            _check_follow_up(locked.organization, follow_up_date)
         text = reason.strip()
         if not_viable and text:
             text = f"{NOT_VIABLE_PREFIX}{text}"
-        marked = transition(locked, lc.INCOMPLETE, actor, text)
+        marked = transition(
+            locked, lc.INCOMPLETE, actor, text, follow_up_date=follow_up_date
+        )
         Job.objects.filter(pk=marked.pk).update(attempt_count=F("attempt_count") + 1)
         marked.refresh_from_db()
         return marked
+
+
+CLOSED_BY_DISPATCHER = "Closed by dispatcher"
+
+
+def close_job(
+    *, job, actor, outcome, reason="", follow_up_date=None, client_version=None
+):
+    """A dispatcher closes an Ongoing job the technician did not (left overnight, phone
+    died). `outcome` is "completed" or "incomplete"; incomplete needs a reason and a day.
+    The history row says it was the dispatcher."""
+    with transaction.atomic():
+        locked = Job.objects.select_for_update().get(pk=job.pk)
+        if locked.status != JobStatus.ONGOING:
+            raise IllegalJobTransition(f"A {locked.status} job cannot be closed.")
+        text = reason.strip()
+        label = f"{CLOSED_BY_DISPATCHER}: {text}" if text else CLOSED_BY_DISPATCHER
+        if outcome == "completed":
+            return transition(
+                locked, lc.COMPLETED, actor, label, client_version=client_version
+            )
+        if not text:
+            raise ReasonRequired("a reason is required to close a job as incomplete")
+        _check_follow_up(locked.organization, follow_up_date)
+        marked = transition(
+            locked,
+            lc.INCOMPLETE,
+            actor,
+            label,
+            client_version=client_version,
+            follow_up_date=follow_up_date,
+        )
+        Job.objects.filter(pk=marked.pk).update(attempt_count=F("attempt_count") + 1)
+        marked.refresh_from_db()
+        return marked
+
+
+def set_follow_up(*, job, actor, follow_up_date, client_version=None):
+    """Change the day an Incomplete job will be done (or give one to a "can't be done"
+    job). One edit row records old and new."""
+    with transaction.atomic():
+        locked = Job.objects.select_for_update().get(pk=job.pk)
+        if client_version is not None and client_version != locked.version:
+            raise Conflict(
+                "This job was changed by someone else. Reload it.",
+                code="stale_version",
+            )
+        if locked.status != JobStatus.INCOMPLETE:
+            raise IllegalJobTransition("Only an incomplete job has a follow-up day.")
+        _check_follow_up(locked.organization, follow_up_date)
+        old = locked.follow_up_date
+        if old == follow_up_date:
+            return locked
+        locked.follow_up_date = follow_up_date
+        locked.version += 1
+        locked.save(update_fields=["follow_up_date", "version", "updated_at"])
+        _record_edit(
+            locked,
+            actor=actor,
+            changes={"follow_up_date": [_plain(old), _plain(follow_up_date)]},
+        )
+        return locked
 
 
 NOT_VIABLE_PREFIX = "Not viable: "

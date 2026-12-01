@@ -5,7 +5,7 @@ import pytest
 from api.models import Job
 from api.services import jobs as job_service
 
-from .conftest import Role, client_for, make_job, make_user, technician_of
+from .conftest import TOMORROW, Role, client_for, make_job, make_user, technician_of
 
 LIST = "/api/notifications/"
 
@@ -41,7 +41,11 @@ def test_a_technicians_changes_are_grouped_by_job(
     two = field_job(org_a, me, dispatcher_a, title="Boiler")
     job_service.arrive_job(job=two, technician=me, actor=technician_a)
     job_service.incomplete_job(
-        job=two, technician=me, actor=technician_a, reason="No part"
+        job=two,
+        technician=me,
+        actor=technician_a,
+        reason="No part",
+        follow_up_date=TOMORROW,
     )
     data = client_for(dispatcher_a).get(LIST).json()
     assert data["unread"] == 4
@@ -123,7 +127,11 @@ def test_the_dispatcher_can_return_an_incomplete_job_to_the_queue(
     job = field_job(org_a, me, dispatcher_a)
     job_service.arrive_job(job=job, technician=me, actor=technician_a)
     job = job_service.incomplete_job(
-        job=job, technician=me, actor=technician_a, reason="No part"
+        job=job,
+        technician=me,
+        actor=technician_a,
+        reason="No part",
+        follow_up_date=TOMORROW,
     )
     response = client_for(dispatcher_a).post(
         f"/api/jobs/{job.pk}/unassign/", {"version": job.version}, format="json"
@@ -139,7 +147,11 @@ def test_the_dispatcher_can_cancel_an_incomplete_job(
     job = field_job(org_a, me, dispatcher_a)
     job_service.arrive_job(job=job, technician=me, actor=technician_a)
     job = job_service.incomplete_job(
-        job=job, technician=me, actor=technician_a, reason="No part"
+        job=job,
+        technician=me,
+        actor=technician_a,
+        reason="No part",
+        follow_up_date=TOMORROW,
     )
     response = client_for(dispatcher_a).post(
         f"/api/jobs/{job.pk}/cancel/", {"reason": "Customer withdrew"}, format="json"

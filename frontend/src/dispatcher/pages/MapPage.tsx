@@ -148,7 +148,7 @@ export default function MapPage() {
         )}
         {routes.length > 0 && (
           <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="inline-block w-6 border-t-[3px] border-dashed border-ink-muted" /> Planned route, in stop order (straight lines, not roads)
+            <span aria-hidden="true" className="inline-block w-6 border-t-[3px] border-solid border-ink-muted" /> Planned route, in stop order
           </li>
         )}
       </ul>
