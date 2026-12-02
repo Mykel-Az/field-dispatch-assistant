@@ -189,11 +189,18 @@ describe('DashboardPage', () => {
     expect(plan?.getAttribute('href')).toBe('/plan?date=2026-11-03');
   });
 
-  it('holds the planner-vs-round-robin comparison, with a hint when nothing is planned', async () => {
+  // TEMPORARILY HIDDEN with the panel (ADR-030). Restore together with MetricsPanel.
+  it.skip('holds the planner-vs-round-robin comparison, with a hint when nothing is planned', async () => {
     await mount();
     expect(api.fetchScheduleMetrics).toHaveBeenCalledWith('2026-11-02');
     expect(text()).toContain('Planner vs round-robin');
     expect(text()).toContain('Once jobs are planned for this day');
+  });
+
+  it('does not show the planner-vs-round-robin comparison for now', async () => {
+    await mount();
+    expect(api.fetchScheduleMetrics).not.toHaveBeenCalled();
+    expect(text()).not.toContain('round-robin');
   });
 
   it('says it could not load, rather than showing zeros', async () => {

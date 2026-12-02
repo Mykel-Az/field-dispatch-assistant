@@ -7,7 +7,8 @@ import StatusBadge from '../../shared/components/StatusBadge';
 import { usePolling } from '../../shared/usePolling';
 import { ui } from '../../shared/ui';
 import { addDays, hoursText, loadWidths, tilesFor } from '../dashboard/dashboardModel';
-import MetricsPanel from '../plan/MetricsPanel';
+// TEMPORARILY HIDDEN: planner vs round-robin panel (ADR-030). Restore with the block below.
+// import MetricsPanel from '../plan/MetricsPanel';
 import { todayOnClock } from '../plan/planModel';
 
 const dayName = (date: string, options: Intl.DateTimeFormatOptions) =>
@@ -225,6 +226,8 @@ export default function DashboardPage() {
             </ul>
           </section>
 
+          {/* TEMPORARILY HIDDEN: planner vs round-robin panel (ADR-030). Also restore the import
+              above and the test "holds the planner-vs-round-robin comparison".
           <div className={ui.card}>
             <MetricsPanel
               date={date}
@@ -232,6 +235,7 @@ export default function DashboardPage() {
               whenEmpty="Once jobs are planned for this day, this shows how the planner did against dealing them out round-robin."
             />
           </div>
+          */}
         </>
       )}
     </section>
