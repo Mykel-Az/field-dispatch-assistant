@@ -62,7 +62,7 @@ export default function JobsMap({ pins, selectedId, onSelect, office = null, rou
     [pins, selectedId],
   );
   return (
-    <div className="overflow-hidden rounded-xl border border-line" style={{ height }}>
+    <div className="isolate overflow-hidden rounded-xl border border-line" style={{ height }}>
       <MapContainer center={US_CENTER} zoom={4} style={{ height: '100%', width: '100%' }}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

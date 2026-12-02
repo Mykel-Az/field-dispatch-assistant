@@ -15,7 +15,7 @@ in plain English, and re-plans when the day changes. Built as the MSSE
 | Task board (Trello) | https://trello.com/invite/b/6acb783d92c5f1520cd827ba/ATTI6905a380cde048f0dad94b121fe2295895AAFFA4/field-dispatch-assistant-msse-capstone |
 | Design and testing document | [docs/design-and-testing.md](docs/design-and-testing.md) |
 | Architecture decisions | [docs/adr/](docs/adr/README.md) |
-| Demo recording | _TODO: add link_ |
+| Sprints Demo recording | https://drive.google.com/drive/folders/1RTZIWmhR13g0yUlCnLom61kdewJNZuVX |
 
 
 ## What it does

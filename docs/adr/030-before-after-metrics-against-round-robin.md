@@ -50,3 +50,5 @@ The planner wins on lateness on three of four days. It does **not** drive fewer 
 on most of them: it spends distance to meet windows and to keep the load even
 (spread 0, against 2 for the baseline on two days). Day 1 is a day the baseline does
 better on lateness. These numbers are reported as measured.
+
+> **Note (2026-12-02):** the dashboard panel is temporarily hidden (commented out in `DashboardPage.tsx`) while the planner is tuned. The API (`GET /schedule/metrics/`), `MetricsPanel` and the benchmark remain.
