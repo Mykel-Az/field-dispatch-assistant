@@ -72,7 +72,7 @@ export default function PinMap({ pin, onPick, fallbackCenter, office = null, whe
   const start = pin ?? office ?? fallbackCenter ?? US_CENTER;
   return (
     <div
-      className="overflow-hidden rounded-xl border border-line"
+      className="isolate overflow-hidden rounded-xl border border-line"
       style={{ height }}
       role="application"
       aria-label={onPick ? 'Map: click to place the pin' : 'Map'}

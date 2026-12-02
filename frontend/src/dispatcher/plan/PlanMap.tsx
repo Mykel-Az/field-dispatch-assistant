@@ -79,7 +79,7 @@ export default function PlanMap({ data, office, selectedId, onSelect, height = '
 
   return (
     <div
-      className="overflow-hidden rounded-xl border border-line"
+      className="isolate overflow-hidden rounded-xl border border-line"
       style={{ height }}
       role="region"
       aria-label="Map of the plan"
