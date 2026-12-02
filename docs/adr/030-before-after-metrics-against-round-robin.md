@@ -1,10 +1,7 @@
 # ADR-030: Measure the plan against a round-robin baseline
 
-Date: 2026-11-27 · Status: Accepted · Implements the Sprint 3 before/after metrics
-
 ## Context
-"The planner is better" is a claim. A dispatcher, and the capstone reviewer, need a
-number they can check. Before software, small shops hand out work in turn: the next
+"The planner is better" is a claim. A dispatcher needs a number they can check. Before software, small shops hand out work in turn: the next
 job goes to the next technician who can do it.
 
 ## Decision
@@ -35,12 +32,13 @@ tried first and replaced: it was hard to scan and did not suit a dispatcher glan
 
 ## Trade-offs
 - Replaying the day from its start ignores what has already happened (a job that ran
-  long). It measures the quality of the plan, not the day's outcome. **TIME.** Full
-  fidelity: record actual start and finish times and compare those.
-- Straight-line distance, as everywhere else (ADR-004).
+  long). It measures the quality of the plan, not the day's outcome. Time constraint; the fuller solution: record actual start and finish times and compare those.
+- Straight-line distance, unless a road provider is configured (ADR-006, ADR-040).
 - The baseline is one reasonable "before". Another shop's habits would differ.
 
-## Result on the demo data (run on 2026-11-27, four days, 8 placed jobs each)
+## Result on demo data (four days, 8 placed jobs each)
+Measured before the local search in [ADR-047](047-planner-tuning-local-search.md).
+
 | Day | SLA breaches (planner / baseline) | Minutes late | Miles driven |
 |---|---|---|---|
 | 1 | 1 / 1 | 208 / 90 | 54.2 / 58.0 |
