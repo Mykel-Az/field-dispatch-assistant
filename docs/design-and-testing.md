@@ -19,10 +19,10 @@ document gives the whole picture and links to them.
 | [Responsive layout](#responsive-layout-s2-9) | How the UI adapts to a phone |
 | [AI tooling](#ai-tooling-used-in-development) | How AI was used building this, and what was verified |
 
-Built: planning and sequencing (ADR-023, ADR-028, ADR-047), urgent force-assign
-(ADR-029), planner comparison (ADR-030), re-estimate on overrun (ADR-031), available
-slots (ADR-032), dark mode (ADR-033), field notifications (ADR-043), carry-over
-(ADR-050) and the live map (ADR-051). AI features were removed (ADR-045).
+Status: Sprint 3 built: sequencing (ADR-028), urgent force-assign (ADR-029), before/after
+metrics (ADR-030), replan on overrun (ADR-031), available slots (ADR-032) and dark mode
+(ADR-033). The AI features (suggestion-only wording and intake) are a stretch; the last
+section says plainly whether each was built.
 
 ## Architecture
 
@@ -124,12 +124,14 @@ than the deadline order would, puts an urgent job first, then takes the nearest 
 that needs no waiting (else the one reached soonest). The result replaces ASSIGN's
 order only when it is no later in total and drives less, so it can never make a day
 worse. Arrival, slack and label are recomputed and the stored explanation gains a
-`stop_order` reason. Stops are numbered over the whole day in clock order, so the map draws one solid line per technician and day in the order it runs, following
-roads when a road provider is set (ADR-048). A local search then improves the order
-(ADR-047). Limit: it works per technician and does not choose order and gaps together.
+`stop_order` reason. Stops are numbered over the whole day in clock order, so the
+dispatcher map draws one dashed line per technician and day in the order it runs.
+The lines are straight, not roads. TIME: greedy per technician; gap choice does not
+look at total driving (full fidelity: solve order and gaps together).
 
 ### Map: pins first, routes on request
-The map opens with pins only. A technician's route (a solid line in stop order, from the office) is drawn when that technician is picked in the filters, and the day filter narrows
+The map opens with pins only. A technician's route (a dashed line in stop order, from the
+office) is drawn when that technician is picked in the filters, and the day filter narrows
 it to one day. With nobody picked, a hint says how to see a route. Pure and tested in
 `routeLines.ts` (`selectedRouteLines`).
 
@@ -142,7 +144,7 @@ the same dialog; the urgent job is assigned (late is allowed and flagged), the b
 jobs return to the queue with a history reason, and the day is renumbered. Tests:
 pure bump rule and fit check (`test_bumping.py`), service and endpoint
 (`test_force_assign.py`), and a concurrent race test on Postgres (it fails every time if
-the row locks are removed). Limit: the choice of what to bump is greedy.
+the row locks are removed). TIME: greedy choice of what to bump.
 
 ### Before/after metrics (ADR-030)
 `GET /schedule/metrics/?date=` measures the day's placed jobs as planned and as a naive
@@ -163,7 +165,7 @@ technician's jobs go back to the queue and the single planner button plans them 
 Tests: hand-computed times (`test_replanning.py`), the service and both technician
 endpoints (`test_reestimate.py`); six mutations each fail a test (the equivalent
 "ignore free_at" mutant is not killable because `now` already floors the start).
-Limit: later stops use planned, not actual, durations.
+TIME: planned, not actual, durations for later stops.
 
 ### Available slots (ADR-032)
 `GET /jobs/{id}/available-slots/?days=N` answers "when could someone come?": the earliest
@@ -173,8 +175,8 @@ UI yet. Tests: pure (`test_slots.py`) and API (`test_available_slots.py`: gaps t
 and do not, skills, daily limit, lookahead cap, tenant isolation, read-only); six
 mutations each fail a test.
 
-### Trades and minor or major jobs (ADR-034, ADR-037)
-Twelve preset skills and twelve job categories, each with
+Twelve preset skills (the three originals renamed in place; three business trades retired, ADR-037), twelve job categories with
+Fifteen preset skills (the three originals renamed in place), fifteen job categories with
 one specialist skill each, and a Minor/Major choice on every job. A major job accepts the
 specialist only; a minor one also accepts the category's helper skills (a handyman for a
 small electrical fix). The planner itself did not change: it matches a technician's skills
@@ -185,7 +187,7 @@ major one; an electrician gets both); form tests for the defaults; mutations kil
 "helpers always", "helpers never", "complexity ignored on create" and the form's two
 defaults ("always major", "complexity not sent"). One mutant (a redundant DISTINCT) was
 equivalent because the rules are unique per category and skill, and was removed instead.
-Preset rules cannot be edited in the app; organizations add their own skills (ADR-035).
+Not built: forms to create skills (they are global data; see the ADR).
 
 ### Job order and priority
 Planning runs in two passes (ADR-023). Pass 1 handles jobs urgent first, then
@@ -203,8 +205,8 @@ day", opening hours). Priority orders jobs; it is not used to pick the technicia
 
 | Pattern | Where | Why here, and what it buys |
 |---|---|---|
-| **Strategy** | `dispatch_engine/scoring.py`: `ScoringStrategy` protocol, `WeightedStrategy` with two weight sets (`nearest`, `balanced`), looked up by `Organization.scoring_strategy` | Companies differ on whether travel time or an even workload matters more. The choice is one setting; a third strategy is one entry and its tests. A guard test keeps the registry and the field's choices in step. `DistanceProvider` and `Clock` are the same idea: swappable behind a protocol (Haversine by default, road distances as an option, ADR-006, ADR-040). |
-| **State** (as a transition table) | `dispatch_engine/lifecycle.py`: `TRANSITIONS`, `TERMINAL`, `REASON_REQUIRED`, `IllegalTransition` | A job has six statuses and the only behaviour that differs by status is "what may happen next, and is a reason required". That is data, not behaviour, so it is a table and not a class per state. It can be tested exhaustively (every pair of states), and the same table serves the dispatcher and technician endpoints (ADR-004). The database backs it with a partial unique index (one Ongoing job per technician) and an append-only history. |
+| **Strategy** | `dispatch_engine/scoring.py`: `ScoringStrategy` protocol, `WeightedStrategy` with two weight sets (`nearest`, `balanced`), looked up by `Organization.scoring_strategy` | Companies differ on whether travel time or an even workload matters more. The choice is one setting; a third strategy is one entry and its tests. A guard test keeps the registry and the field's choices in step. `DistanceProvider` and `Clock` are the same idea: swappable behind a protocol (Haversine today, road distances later, ADR-006). |
+| **State** (as a transition table) | `dispatch_engine/lifecycle.py`: `TRANSITIONS`, `TERMINAL`, `REASON_REQUIRED`, `IllegalTransition` | A job has seven statuses and the only behaviour that differs by status is "what may happen next, and is a reason required". That is data, not behaviour, so it is a table and not a class per state. It can be tested exhaustively (every pair of states), and the same table serves the dispatcher and technician endpoints (ADR-004). The database backs it with a partial unique index (one Ongoing job per technician) and an append-only history. |
 | **Adapter** | `geocoding/`: `Geocoder` protocol with `NominatimGeocoder`, `FakeGeocoder`, `UnavailableGeocoder`; `CachingGeocoder` wraps any of them with the cache and the throttle. `api/adapters.py`: Django rows to engine types | The provider is an outside service with a rate limit and no SLA (ADR-007), so the app depends on a protocol and tests never touch the network. Settings pick the class (`GEOCODER_CLASS`). `api/adapters.py` is the seam that keeps Django out of the engine and customer data out of its logs (ADR-019). |
 | **Service layer** | `api/services/` (`jobs`, `scheduling`, `accounts`, `locations`) | Assignment, status changes and replans must be atomic and race-safe (`transaction.atomic`, `select_for_update`). Putting that in views or serializers makes it hard to test and easy to bypass. Views stay thin, serializers only validate (ADR-008). |
 | **Dependency injection of time** | `Clock`, `FixedClock` | Same input and a fixed time give the same plan, so planner tests are exact and property tests are possible. |
@@ -242,11 +244,12 @@ and the post-deploy checks are in the [deployment checklist](deployment.md).
 GitHub Actions runs the same checks a deploy needs (migrations, `collectstatic`,
 `check --deploy`) on every pull request.
 
-Prices are not quoted here: they and the free-tier limits change, and they change over time (ADR-014). The comparison is relative.
+Prices are not quoted here: they and the free-tier limits change, and ADR-014
+says to re-verify them before final submission. The comparison is relative.
 
 | Option | Running cost | What you get | What you give up |
 |---|---|---|---|
-| **Render free + Neon free** (used) | nothing | a public URL and automatic deploy on merge | the web service sleeps after 15 min idle (first request takes about a minute, handled by the splash screen, ADR-018); Neon scales to zero after 5 min; small storage and compute-hour allowance, short restore window and no long-term backups (ADR-014) |
+| **Render free + Neon free** (used) | nothing | a public URL and automatic deploy on merge | the web service sleeps after 15 min idle (first request takes about a minute, handled by the splash screen, ADR-018); Neon scales to zero after 5 min; small storage and compute-hour allowance, short restore window and no long-term backups (ADR-014 figures, re-check) |
 | **Paid Render instance + paid Neon tier** (recommended for real customers) | a recurring monthly bill per service | always on (no cold start, so no splash), more storage and compute, and backup and restore options that depend on the plan (check each provider) | money, with no revenue behind it yet; the app is unchanged |
 | **Own VPS** (for example Contabo with Dokploy, considered in ADR-014) | one fixed monthly bill, typically low for the capacity | no sleeping, no expiry, full control | you own backups, patching, TLS and uptime; a single machine is a single point of failure; rejected for the added operational risk |
 | **Render Postgres free** | nothing | one fewer vendor | expires 30 days after creation, before grading (ADR-014) |
@@ -268,7 +271,7 @@ self-hosted one, both behind the same `Geocoder` protocol (ADR-007).
 
 | Level | Tool | Where | What it protects | Needs |
 |---|---|---|---|---|
-| **Unit: pure engine** | pytest, Hypothesis | `dispatch_engine/tests/` (243 tests) | planning rules (filter, score, assign), types and their invariants, explanations, clock and distance. Property tests state rules such as "result does not depend on input order" and "a technician's jobs never overlap and arrive before closing" and let Hypothesis hunt for counterexamples | nothing: no database, no network |
+| **Unit: pure engine** | pytest, Hypothesis | `dispatch_engine/tests/` (164 tests) | planning rules (filter, score, assign), types and their invariants, explanations, clock and distance. Property tests state rules such as "result does not depend on input order" and "a technician's jobs never overlap and arrive before closing" and let Hypothesis hunt for counterexamples | nothing: no database, no network |
 | **Unit: parsing and helpers** | pytest | `api/tests/test_geocoding.py`, `test_adapters.py`, `test_geocoding_real_responses.py` | Nominatim parsing, cache, throttle, the Django-to-engine adapter. Real saved Nominatim responses guard against the provider changing its answers (ADR-007) | nothing |
 | **Service and model** | pytest-django | `test_job_service`, `test_job_lifecycle`, `test_job_models`, `test_scheduling_service`, `test_models`, `test_timezone_rules` | business writes: every allowed and refused status move, history rows, atomicity, planning against the database, dates on the organization's clock | a database |
 | **API** | DRF test client | `test_jobs_api`, `test_schedule_api`, `test_technician_jobs`, `test_technicians`, `test_users`, `test_auth`, `test_organization` ... | the HTTP contract: status codes, error codes, validation, who may call what | a database |
@@ -276,7 +279,7 @@ self-hosted one, both behind the same `Geocoder` protocol (ADR-007).
 | **Concurrency** | pytest + threads | `test_job_edit_race`, `test_last_head_race`, `test_scheduling_race`, `test_technician_race` | two people acting at once: stale edits get 409, the last head dispatcher cannot be removed, two plans do not double-book, one Ongoing job per technician | **Postgres** (skipped on SQLite) |
 | **Architecture and build gates** | import-linter, `makemigrations --check`, `check --deploy`, `collectstatic` | CI | the engine stays framework-free; no model change without a migration; production settings are deployable | nothing |
 | **Static quality** | ruff (lint + format), TypeScript `tsc`, ESLint | CI (ruff also in pre-commit) | style, type errors, React hook mistakes | nothing |
-| **Frontend** | vitest + jsdom, react-dom | `frontend/src/**/*.test.ts(x)` (349 tests) | the logic behind screens (models, filters, time formatting, API client errors) and component behaviour (forms, dialogs, drawer focus, polling, technician actions). No mocking library for the DOM; the API client is mocked | nothing |
+| **Frontend** | vitest + jsdom, react-dom | `frontend/src/**/*.test.ts(x)` (182 tests) | the logic behind screens (models, filters, time formatting, API client errors) and component behaviour (forms, dialogs, drawer focus, polling, technician actions). No mocking library for the DOM; the API client is mocked | nothing |
 | **Manual, in a real browser** | Playwright scripts run by hand | not in the repo's CI | each page at 360, 768 and 1280 px: overflow, tap targets, the real login and flows (results recorded in the responsive section) | a running app |
 
 Why this shape: the engine is where wrong answers are most costly and where
@@ -285,7 +288,7 @@ levels exist because the rules that matter (one Ongoing job, tenant scoping,
 locking) are enforced by the database and cannot be proved with mocks. Browser
 checks stay manual for now: they found real defects (the responsive table) but
 would add a slow, fragile CI job for a one-person project; automating a few
-smoke flows is future work.
+smoke flows is a Sprint 3 candidate.
 
 ### Running it
 ```bash
@@ -305,8 +308,9 @@ python manage.py spectacular --file schema.yml && (cd ../frontend && npm run api
 CI (`.github/workflows/ci.yml`) runs the same on every push and pull request,
 backend against Postgres 16.
 
-### Current size
-Backend 1026 tests (7 are skipped without Postgres), frontend 349. Per-file counts: `pytest --collect-only -q`.
+### Current size (collected, Sprint 3, after metrics)
+Backend 1028 tests (including 8 that need Postgres or saved Nominatim responses),
+frontend 342. Per-file counts: `pytest --collect-only -q`.
 
 ### Quality bar (as followed in Sprint 2)
 - Every change ships with tests; a bug fix starts with a test that fails.
@@ -354,7 +358,7 @@ Method (ADR-030): the same placed jobs for a day, timed from the start of the da
 with the technicians and order the planner produced and once dealt out round-robin
 (skill-aware, in request order, ignoring distance, load and deadlines). The numbers
 below are from the seed data (`seed_demo --bulk 30`), planned for four consecutive days
-on 2026-11-27, 8 placed jobs per day, and shown on the dashboard (ADR-038). They were measured before the local search of ADR-047.
+on 2026-11-27, 8 placed jobs per day, and shown on the dashboard (it was on the plan page until ADR-038).
 
 | Day | SLA breaches (planner / round-robin) | Minutes late | Miles driven | Workload spread |
 |---|---|---|---|---|
@@ -384,14 +388,13 @@ sides use straight-line distances.
   earliest start, not a held appointment.
 - Frontend tests use jsdom, so layout, focus rings and real touch are checked by
   hand, not by CI.
-- Without `ROAD_PROVIDER_URL`, map lines and travel estimates are straight-line
-  (ADR-040, ADR-048). The live map shows logged actions, not GPS (ADR-051).
+- Map lines are straight, and the map keeps light tiles in dark mode.
 - The time zone rule has a small race window (ADR-024).
 - Real Nominatim responses are saved by a script run by hand; CI never calls it.
 
 ## Dashboard and forms that say what is missing (ADR-038)
 `GET /dashboard/?date=` (dispatchers) returns one day's counts by status, the jobs that need
-a look (including unassigned, incomplete and flagged jobs, ADR-049, ADR-050), each active
+a look (unassigned, incomplete, failed; high priority first, capped at 8), each active
 technician's jobs, finished jobs and booked minutes, and a 7-day strip of jobs and how many
 are still unassigned (it starts at `week_from`, which the page keeps still while you click
 days inside it). The page shows those, links each job and "Plan this day", and holds the
@@ -418,7 +421,7 @@ technician bar); the choice is kept on the device and applied before first paint
 Contrast was checked with a script (all text pairs at least 4.5:1, borders 3:1).
 Tests: `theme.test.ts` (system, choice, saved value, unknown value, blocked storage),
 `ThemeToggle.test.tsx`, and the layout test. Checked in a browser at 360 and 1280 in
-both themes: no horizontal overflow. Map tiles are dimmed in dark mode (ADR-044); pins keep their colours.
+both themes: no horizontal overflow. Known limit: map tiles and pins stay light.
 
 ## Responsive layout (S2-9)
 One rule: the app works at 360px wide first and gains room, it is not shrunk down
@@ -449,7 +452,7 @@ Manual check, 360 / 768 / 1280px, every page, signed in as head dispatcher
 | Navigation tabs cut off ("Map" half hidden) in a scrolling row at 360px | Yes: menu button and drawer |
 | Edit and Deactivate buttons touching on desktop after the change | Yes: spacing in the actions cell |
 | Plan page: a job's title link is 20px tall (an inline text link) | Not fixed: the card around it is the larger target; noted for polish |
-| Jobs list is one long scroll on a phone (about 50 cards) | Fixed later: 20 jobs per page (ADR-044) |
+| Jobs list is one long scroll on a phone (about 50 cards) | Not fixed: paging or "load more" is a Sprint 3 candidate |
 | Map status filters are 16px checkboxes | Not a defect: the whole chip around each is the tap target |
 
 ## AI tooling used in development
@@ -479,6 +482,5 @@ rather than shipped half-working. The engine alone decides; no AI is in the prod
 
 **Cut for time (future work):** AI-suggested job fields from a description; AI-worded plan
 summaries and "why not technician X?"; tuning the planner on real
-days with existing jobs (ADR-047 tuned on the generated benchmark only); real GPS
-positions; a screen for available slots; a shared
+days with existing jobs (ADR-047 tuned on the generated benchmark only); a shared
 (database) geocoder cache.
