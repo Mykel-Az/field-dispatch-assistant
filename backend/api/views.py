@@ -512,7 +512,9 @@ class JobViewSet(
     @extend_schema(request=JobUpdateSerializer, responses=JobDetailSerializer)
     def partial_update(self, request, pk=None):
         job = self.get_object()  # 404 for another organization
-        serializer = JobUpdateSerializer(job, data=request.data, partial=True)
+        serializer = JobUpdateSerializer(
+            job, data=request.data, partial=True, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         try:

@@ -317,3 +317,42 @@ def test_the_planner_places_a_new_kind_of_work_with_a_technician_who_has_the_ski
     expert.skills.add(skill_id)  # the same skill, now on the technician form's list
     plan(org, dispatcher_a)
     assert Job.objects.get(pk=created.json()["id"]).technician_id == expert.pk
+
+
+def test_editing_a_job_keeps_and_accepts_the_organizations_own_skill(
+    dispatcher_a, org_a
+):
+    """Production bug: the edit form sent the job's own custom skill back and was told the
+    skill 'does not exist', because the update serializer had no request to find the
+    organization from."""
+    from api.tests.conftest import make_job
+
+    pool = Skill.objects.create(organization=org_a, name="Pool care")
+    job = make_job(org_a, description="Old")
+    job.acceptable_skills.set([pool])
+    response = client_for(dispatcher_a).patch(
+        f"/api/jobs/{job.pk}/",
+        {"version": job.version, "skill_ids": [pool.pk], "description": "New"},
+        format="json",
+    )
+    assert response.status_code == 200, response.content
+    job.refresh_from_db()
+    assert list(job.acceptable_skills.all()) == [pool]
+    assert job.description == "New"
+
+
+def test_editing_a_job_still_refuses_another_organizations_skill(
+    dispatcher_a, dispatcher_b, org_a
+):
+    from api.tests.conftest import make_job
+
+    theirs = Skill.objects.create(
+        organization=dispatcher_b.organization, name="Theirs only"
+    )
+    job = make_job(org_a)
+    response = client_for(dispatcher_a).patch(
+        f"/api/jobs/{job.pk}/",
+        {"version": job.version, "skill_ids": [theirs.pk]},
+        format="json",
+    )
+    assert response.status_code == 400

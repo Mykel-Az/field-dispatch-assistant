@@ -230,13 +230,13 @@ export default function PlanPage() {
       {outcome && (
         <>
           <h2 className="mb-3 text-xl font-bold">{dayLabel(outcome.result.plan_date)}</h2>
-          <p className={`${ui.muted} mb-4`}>
+          {/* <p className={`${ui.muted} mb-4`}>
             How this plan compares with simply dealing the jobs out round-robin is on the{' '}
             <Link className="font-semibold underline" to={`/dashboard?date=${outcome.result.plan_date}`}>
               Dashboard
             </Link>
             .
-          </p>
+          </p> */}
           <PlanResults
             result={outcome.result}
             technicians={outcome.technicians}
